@@ -10,7 +10,7 @@
 ---
 
 ## FE 직무 문서 (원본)
-- [FE](FE) — FE 직무 진행 내역 (작성자: miku)
+- [FE](FE) — FE 직무 진행 내역
 - [FE-miku](FE-miku) — miku의 개인 작업 프로세스 기록
 
 ## 팀별 UI/UX 디자인 변경안 문서 (원본)
@@ -21,7 +21,7 @@
 다음 문서들은 원본이 [BE 위키](https://github.com/adapterz/wku-iksan-store-BE/wiki)에
 있습니다. FE 위키에는 파일을 복사하지 않고 링크만 제공합니다.
 
-## 데일리스크럼 (BE 위키)
+## 데일리스크럼 (Link)
 - [2026-06-30](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-06-30-데일리스크럼-2팀)
 - [2026-07-01](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-01-데일리스크럼-2팀)
 - [2026-07-02](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-02-데일리스크럼-2팀)
@@ -49,16 +49,16 @@
 - [2026-07-13](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-13-팀-논의사항-2팀)
 - [2026-07-14](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-14-팀-논의사항-2팀)
 
-## PL 미팅 (BE 위키)
+## PL 미팅 (Link)
 - [2026-07-01](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-01-PL미팅-2팀)
 - [2026-07-08](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-08-PL미팅-2팀)
 - [2026-07-15](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-15-PL미팅-2팀)
 
-## 설계 문서 (BE 위키)
+## 설계 문서 (Link)
 - [API 설계](https://github.com/adapterz/wku-iksan-store-BE/wiki/API-설계)
 - [ERD 설계](https://github.com/adapterz/wku-iksan-store-BE/wiki/ERD-설계)
 
-## API 기능 분류 (BE 위키)
+## API 기능 분류 (Link)
 - [홈화면](https://github.com/adapterz/wku-iksan-store-BE/wiki/홈화면-chloe)
 - [상품-설명](https://github.com/adapterz/wku-iksan-store-BE/wiki/상품-설명-chloe)
 - [로그인](https://github.com/adapterz/wku-iksan-store-BE/wiki/로그인-todd)
@@ -69,13 +69,13 @@
 - [선물함](https://github.com/adapterz/wku-iksan-store-BE/wiki/선물함-Aon)
 - [선물함-사용하기](https://github.com/adapterz/wku-iksan-store-BE/wiki/선물함-사용하기-Aon)
 
-## 동기 커뮤 기록 문서 (BE 위키)
+## 동기 커뮤 기록 문서 (Link)
 - [2026-07-02](https://github.com/adapterz/wku-iksan-store-BE/wiki/동기-커뮤)
 
-## 배포 특강 내용 (BE 위키)
+## 배포 특강 내용 (Link)
 - [2026-07-13](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-13-배포-특강)
 - [2026-07-14](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-14-배포-특강)
 
-## Cloud / 인프라 문서 (BE 위키)
+## Cloud / 인프라 문서 (Link)
 - [Cloud](https://github.com/adapterz/wku-iksan-store-BE/wiki/Cloud)
 - [Cloud-Bio](https://github.com/adapterz/wku-iksan-store-BE/wiki/Cloud-Bio)
