@@ -35,7 +35,7 @@
 - [2026-07-14](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-14-데일리스크럼-2팀)
 - [2026-07-15](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-15-데일리스크럼-2팀)
 
-## 채팅용 스레드 (팀 논의사항) (BE 위키)
+## 채팅용 스레드 (팀 논의사항) (Link)
 - [2026-06-30](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-06-30-팀-논의사항-2팀)
 - [2026-07-01](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-01-팀-논의사항-2팀)
 - [2026-07-02](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-02-팀-논의사항-2팀)
