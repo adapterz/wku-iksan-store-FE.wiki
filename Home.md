@@ -76,6 +76,6 @@
 - [2026-07-13](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-13-배포-특강)
 - [2026-07-14](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-14-배포-특강)
 
-## Cloud / 인프라 문서
+## Cloud 문서
 - [Cloud](https://github.com/adapterz/wku-iksan-store-BE/wiki/Cloud)
 - [Cloud-Bio](https://github.com/adapterz/wku-iksan-store-BE/wiki/Cloud-Bio)
