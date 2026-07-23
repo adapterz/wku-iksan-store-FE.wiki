@@ -67,7 +67,6 @@
 - [API 설계](https://github.com/adapterz/wku-iksan-store-BE/wiki/API-설계)
 - [ERD 설계](https://github.com/adapterz/wku-iksan-store-BE/wiki/ERD-설계)
 - [회원가입 검증 및 보안 규칙 강화](https://github.com/adapterz/wku-iksan-store-BE/wiki/회원가입-검증-및-보안-규칙-강화)
-- [API 재설계 초안](https://github.com/adapterz/wku-iksan-store-BE/wiki/API-재설계-초안)
 
 ## API 기능 분류
 - [홈화면](https://github.com/adapterz/wku-iksan-store-BE/wiki/홈화면-chloe)
