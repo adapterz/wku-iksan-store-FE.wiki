@@ -34,6 +34,10 @@
 - [2026-07-13](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-13-데일리스크럼-2팀)
 - [2026-07-14](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-14-데일리스크럼-2팀)
 - [2026-07-15](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-15-데일리스크럼-2팀)
+- [2026-07-16](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-16-데일리스크럼-2팀)
+- [2026-07-20](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-20-데일리스크럼-2팀)
+- [2026-07-21](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-21-데일리스크럼-2팀)
+- [2026-07-22](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-22-데일리스크럼-2팀)
 
 ## 채팅용 스레드 (팀 논의사항) (Link)
 - [2026-06-30](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-06-30-팀-논의사항-2팀)
@@ -48,6 +52,11 @@
 - [2026-07-10](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-10-팀-논의사항-2팀)
 - [2026-07-13](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-13-팀-논의사항-2팀)
 - [2026-07-14](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-14-팀-논의사항-2팀)
+- [2026-07-15](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-15-팀-논의사항-2팀)
+- [2026-07-16](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-16-팀-논의사항-2팀)
+- [2026-07-20](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-20-팀-논의사항-2팀)
+- [2026-07-21](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-21-팀-논의사항-2팀)
+- [2026-07-22](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-22-팀-논의사항-2팀)
 
 ## PL 미팅 
 - [2026-07-01](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-01-PL미팅-2팀)
@@ -57,6 +66,8 @@
 ## 설계 문서
 - [API 설계](https://github.com/adapterz/wku-iksan-store-BE/wiki/API-설계)
 - [ERD 설계](https://github.com/adapterz/wku-iksan-store-BE/wiki/ERD-설계)
+- [회원가입 검증 및 보안 규칙 강화](https://github.com/adapterz/wku-iksan-store-BE/wiki/회원가입-검증-및-보안-규칙-강화)
+- [API 재설계 초안](https://github.com/adapterz/wku-iksan-store-BE/wiki/API-재설계-초안)
 
 ## API 기능 분류
 - [홈화면](https://github.com/adapterz/wku-iksan-store-BE/wiki/홈화면-chloe)
