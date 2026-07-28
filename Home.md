@@ -37,6 +37,8 @@
 - [2026-07-20](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-20-데일리스크럼-2팀)
 - [2026-07-21](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-21-데일리스크럼-2팀)
 - [2026-07-22](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-22-데일리스크럼-2팀)
+- [2026-07-23](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-23-데일리스크럼-2팀)
+- [2026-07-24](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-24-데일리스크럼-2팀)
 
 ## 채팅용 스레드 (팀 논의사항) (Link)
 - [2026-06-30](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-06-30-팀-논의사항-2팀)
@@ -56,6 +58,8 @@
 - [2026-07-20](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-20-팀-논의사항-2팀)
 - [2026-07-21](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-21-팀-논의사항-2팀)
 - [2026-07-22](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-22-팀-논의사항-2팀)
+- [2026-07-23](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-23-팀-논의사항-2팀)
+- [2026-07-24](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-24-팀-논의사항-2팀)
 
 ## PL 미팅 
 - [2026-07-01](https://github.com/adapterz/wku-iksan-store-BE/wiki/2026-07-01-PL미팅-2팀)
