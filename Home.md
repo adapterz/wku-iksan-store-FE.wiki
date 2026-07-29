@@ -12,7 +12,7 @@
 ## FE 직무 문서 (원본)
 - [FE](FE) — FE 직무 진행 내역(6/29~7/10)
 - [FE2](FE2) — FE 직무 진행 내역(7/20~)
-- [TROUBLESHOOTING](docs/FE/TROUBLESHOOTING.md) — TROUBLESHOOTING 기록
+- [TROUBLESHOOTING](TROUBLESHOOTING) — TROUBLESHOOTING 기록
 
 ## 팀별 UI/UX 디자인 변경안 문서 (원본)
 - [2팀-UI-UX-디자인-변경-방향-‐-익산-기프트(Iksan-Gift)](2팀-UI-UX-디자인-변경-방향-‐-익산-기프트(Iksan-Gift))
