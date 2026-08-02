@@ -435,7 +435,7 @@ const getErrorTarget = (code) => {
   if (code.includes('EMAIL')) return document.getElementById('email');
   if (code.includes('PASSWORD')) return document.getElementById('password');
   if (code.includes('NICKNAME')) return document.getElementById('nickname');
-return null; // 규칙에 맞지 않는 에러는 전역 에러로 Fallback
+  return null; // 규칙에 맞지 않는 에러는 전역 에러로 Fallback
 };
 ```
 
