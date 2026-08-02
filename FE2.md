@@ -1,520 +1,563 @@
-## 1) FE, BE 서버 포트 충돌 해결
+## 포트 충돌 해결 및 프록시 설정 추가
 
 ### 결론
-- 프론트엔드·백엔드 서버가 동일 포트(3000)를 사용해 발생한 충돌 문제를 프론트엔드 포트 변경(8080)과 Proxy 설정으로 해결
+프론트엔드/백엔드 포트 충돌 문제를 해결하고, API 통신을 위한 프록시 설정을 추가함.
 
-### 1. 작업 내용
-- 프론트엔드·백엔드 서버 포트 충돌 문제 해결
-- 로컬 개발 환경에서 프론트엔드 → 백엔드 API 요청을 위한 Proxy 설정 추가
+### 작업내용
+- 프론트엔드 기본 구동 포트를 3000에서 8080으로 변경
+- `http-proxy-middleware`를 이용한 백엔드 API 프록시 설정 추가, `pathFilter: '/api'` 옵션 적용
 
-### 2. 마주한 문제
-- 프론트엔드 서버와 백엔드 서버가 동일한 포트(3000)를 사용하여 `EADDRINUSE` 에러 발생
-- 로컬 환경에서 프론트엔드가 백엔드 API로 직접 요청 시 CORS 문제 발생 가능성 존재
+### 마주한 문제와 해결 방향
+- 프론트엔드와 백엔드 서버 포트가 동일(3000)하여 EADDRINUSE 충돌 발생 → `app.js`에서 프론트엔드 포트를 8080으로 변경
+- 로컬 환경에서 프론트엔드가 백엔드 API로 요청 시 CORS 문제 발생 우려 → 프록시 설정으로 우회
 
-### 3. 상세 작업 및 문제 해결 과정
+### 상세 작업 및 문제 해결
+- `app.js`의 프론트엔드 기본 구동 포트를 `3000` → `8080`으로 변경
+- `http-proxy-middleware`를 사용하여 백엔드 포트(3000)로 요청을 포워딩하도록 프록시 구성
+- `pathFilter: '/api'` 옵션을 적용하여 `/api` 경로가 포함된 요청만 백엔드로 라우팅되도록 설정
+- `/api`가 포함되지 않은 정적 파일 요청 및 페이지 이동 요청은 프론트엔드 서버에서 직접 처리되도록 필터링 구성
 
-### 3-1) 포트 충돌 해결
-- `app.js`에서 프론트엔드 기본 구동 포트를 3000 → 8080으로 변경
-
-  ```
-  // 변경 전
-  const PORT = process.env.PORT || 3000;
-
-  // 변경 후
-  const PORT = process.env.PORT || 8080;
-  ```
-
-### 3-2) Proxy 설정 추가
-- `http-proxy-middleware`를 사용해 백엔드 포트(3000)로 요청을 포워딩하도록 설정
-- `pathFilter: '/api'` 옵션을 적용하여 `/api` 경로만 백엔드로 라우팅되도록 구성
-- `/api`가 포함되지 않은 정적 파일 요청·페이지 이동 요청은 프록시하지 않고 프론트엔드 서버가 직접 처리하도록 필터링
-
-  ```
-  const { createProxyMiddleware } = require('http-proxy-middleware');
-
-  // 백엔드 API 서버로 요청 전달 (Proxy)
-  app.use(
-    createProxyMiddleware({
-      pathFilter: '/api',
-      target: 'http://localhost:3000',
-      changeOrigin: true,
-    })
-  );
-  ```
-
-### 4. 결과
-- 포트 충돌(`EADDRINUSE`) 및 CORS 문제 없이 프론트엔드·백엔드 서버 동시 구동 가능
-- `/api` 경로 요청만 백엔드로 라우팅되어 정적 파일·페이지 요청과 API 요청이 명확히 분리됨
+### 결과
+- `npm start` 실행 시 포트 충돌 없이 정상 구동 확인(FE: 8080, BE: 3000)
+- 개발 환경에서 CORS 문제 없이 백엔드 API와 원활한 연동 테스트 가능
 
 ---
 
-## 2) component.js 공통 서브페이지 헤더, 하단 네비게이션 바, 전체화면 검색 모달 생성 및 삽입 로직 구현
+## 공통 UI 모듈화 및 버그 수정
 
 ### 결론
-- `component.js`에 서브페이지 공통 헤더, 하단 네비게이션 바, 전체화면 검색 모달을 함수화하여 동적 생성·삽입하는 구조를 구현
-- 검색 모달은 조기 삽입 및 이벤트 위임(Event Delegation) 방식을 적용해 다른 페이지 스크립트와의 타이밍 문제를 해결
+서브 페이지 헤더, 하단 네비게이션 바, 검색 오버레이를 `component.js` 기반 공통 모듈로 전환하고, '나에게 선물하기' 버튼 이동 오류를 수정함.
 
-### 1. 작업 내용
-- `component.js`에 서브페이지 공통 헤더(`getSubHeaderHTML`) 생성 및 동적 삽입 로직 구현
-- `component.js`에 공통 하단 네비게이션 바(`getBottomNavHTML`) 생성 및 렌더링 로직 구현
-- `component.js`에 전체화면 검색 모달(`getSearchOverlayHTML`) 공통 함수 작성 및 조기 삽입 처리
+### 작업내용
+- 서브 페이지 5종(giftbox, giftuse, complete, product, order) 상단 헤더를 `getSubHeaderHTML()`로 동적 렌더링
+- 주요 페이지(index, mypage, giftbox, giftuse) 하단 네비게이션 바를 `getBottomNavHTML()`로 동적 삽입, product.html은 예외 처리
+- 전체 페이지 검색 오버레이를 `getSearchOverlayHTML()`로 동적 삽입, 이벤트 위임 적용
+- product.html '나에게 선물하기' 버튼 클릭 시 주문 페이지 미이동 버그 수정
 
-### 2. 상세 작업 및 문제 해결 과정
+### 마주한 문제와 해결 방향
+- 헤더/하단 네비게이션 동적 삽입 후 버튼(뒤로가기, 탭 클릭) 이벤트가 정상 동작하지 않음 → 바인딩 순서를 동적 삽입 이후로 조정
+- 동적 DOM 생성 시점 차이로 일부 페이지에서 검색 모달이 열리지 않음 → 전역 이벤트 위임 적용 및 `component.js`를 개별 스크립트보다 먼저 로드하도록 순서 정렬
+- `order.html`, `complete.html`에 필요한 스크립트 선언 누락 → 스크립트 선언 보완
+- product.html '나에게 선물하기' 버튼 클릭이 동작하지 않음 → 불필요한 바텀 시트 모달 및 드래그 이벤트 코드 제거 후 주문 페이지 직접 이동으로 수정
 
-### 2-1) 공통 서브헤더 삽입
-- `getSubHeaderHTML()` 함수 추가: 뒤로가기 버튼, 검색, 홈, 선물함 아이콘 그룹이 포함된 공통 헤더 HTML 반환
-- `DOMContentLoaded` 시점에 메인 페이지(`index.html`)·마이페이지(`mypage.html`)를 제외한 서브페이지에서 `header.main-header` 영역 내부에 동적 삽입
-  ```
-  if (currentFile !== 'index.html' && currentFile !== 'mypage.html') {
-          const headerElement = document.querySelector('header.main-header');
-  ...
-  }
-  ```
+### 상세 작업 및 문제 해결
 
-- 동적으로 삽입된 뒤로가기 버튼(`id="btn-back"`)에 이전 페이지 이동 이벤트 리스너 재바인딩
-  ```
-  // 뒤로가기 버튼 이벤트 바인딩
-  const btnBack = document.getElementById('btn-back');
-  if (btnBack) {
-      btnBack.addEventListener('click', (e) => {
-          e.preventDefault();
-          if (window.history.length > 1) {
-              window.history.back();
-          } else {
-              window.location.href = 'index.html';
-          }
-      });
-  }
-  ```
+**서브 페이지 헤더 모듈화**
+- `component.js`에 `getSubHeaderHTML()` 추가, 서브 페이지 5종의 하드코딩된 헤더 HTML 제거
+- 누락된 스크립트 선언(`order.html`, `complete.html`) 보완
+- 헤더 동적 삽입 후 뒤로가기 버튼(btn-back) 이벤트가 정상 동작하도록 바인딩 순서 조정
 
-### 2-2) 공통 하단 네비게이션 렌더링
-- `getBottomNavHTML()` 함수 추가: 하단 네비게이션 바 HTML 구조 반환
-- `DOMContentLoaded` 시점에 `nav.bottom-nav:not(.product-bottom-nav)` 요소를 찾아 내부 HTML을 해당 함수 결과값으로 덮어쓰기 (예외 페이지 제외 로직 적용)
-  ```
-  function getBottomNavHTML() {
-      const isPresumedLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
-      const userIconClass = isPresumedLoggedIn ? "fa-solid fa-user logged-in" : "fa-regular fa-user";
-      const dotHidden = isPresumedLoggedIn ? "" : "hidden";
-      const textStr = isPresumedLoggedIn ? "my" : "login";
-      const myHref = isPresumedLoggedIn ? "mypage.html" : "login.html";
- 
-      return ` ... `
-  }
-  ```
+**하단 네비게이션 바 모듈화**
+- `component.js`에 `getBottomNavHTML()` 추가, 주요 페이지의 하드코딩된 HTML 구조 제거
+- 예외 페이지(product.html)는 `:not(.product-bottom-nav)` 선택자로 기존 UI 유지
+- 동적 렌더링 완료 후 탭 클릭 라우팅 및 Active 상태 표시 스크립트가 실행되도록 바인딩 순서 조정
+- 뷰마다 약 30줄씩 중복되던 코드를 단일 지점 관리 구조로 전환
 
-### 2-3) 검색 모달 공통화 및 이벤트 위임 처리
-- `getSearchOverlayHTML()` 함수 추가: 검색 모달(닫기 버튼, 검색창, 최근 검색어 영역) HTML 반환
-- `component.js` 파싱 시 `<body>` 하단에 모달을 즉시 삽입(`insertAdjacentHTML`)하여, 다른 페이지 스크립트(`home.js`, `mypage.js` 등)의 `DOMContentLoaded` 이벤트 실행 전 DOM을 우선 확보하도록 처리
+**검색 오버레이 모듈화**
+- `component.js`에 `getSearchOverlayHTML()` 추가, 하드코딩된 `#search-overlay` 영역을 제거하고 `<body>` 하단에 동적 삽입
+- 전역 이벤트 위임을 적용하여 동적 DOM 생성 시 발생하던 검색창 열기/닫기 오류 해결
+- `component.js`가 개별 스크립트보다 먼저 로드되도록 `<script>` 실행 순서 정렬
 
-```
-// 검색 모달 동적 삽입 (가장 먼저 실행되어야 DOMContentLoaded에서 다른 스크립트들이 찾을 수 있음)
-if (document.body && !document.getElementById('search-overlay')) {
-    document.body.insertAdjacentHTML('beforeend', getSearchOverlayHTML());
-}
-```
+**주문 이동 버그 수정**
+- `product.js` 내 불필요한 바텀 시트 모달 및 드래그 이벤트 코드 정리
+- `.btn-bottom-buy` 클릭 시 `order.html?productId={id}&type=self`로 바로 이동하도록 수정
 
-- 동적 삽입 타이밍 문제 해결을 위해 전역 이벤트 위임(Event Delegation) 방식 적용
-  - `btn-search-open`: 동적 삽입되므로 `document` 레벨에서 버블링을 이용해 클릭 감지
-  - `btn-search-close`: 정적 삽입되므로 직접 바인딩
-
-  ```
-  // 동적 삽입 이후에 바인딩하기 위해 문서 전체에 위임(이벤트 버블링) 사용
-  document.addEventListener('click', (e) => {
-      const openBtn = e.target.closest('#btn-search-open');
-        if (openBtn) {
-          e.preventDefault();
-          searchOverlay.classList.add('open');
-          const searchInput = searchOverlay.querySelector('.search-overlay-input');
-          if (searchInput) {
-              setTimeout(() => searchInput.focus(), 50);
-          }
-      }
-  });
-  ```
-
-  ```
-  // btn-search-close는 정적 삽입(component.js 최상단)되어 있으므로 바로 바인딩 가능
-  const searchCloseBtn = document.getElementById('btn-search-close');
-  if (searchCloseBtn) {
-      searchCloseBtn.addEventListener('click', () => {
-          searchOverlay.classList.remove('open');
-          updateActiveStates(); // 검색 오버레이 닫기 시 active 상태 복구
-      });
-  }
-  ```
-
-### 3. 결과
-- 서브헤더·하단 네비게이션 바·검색 모달을 함수 단위로 공통화하여 여러 페이지에서 재사용 가능한 구조 확보
-- 검색 모달의 조기 삽입 및 이벤트 위임 처리로 동적 DOM 요소에 대한 이벤트 바인딩 누락 문제 방지
+### 결과
+- 헤더, 하단 네비게이션, 검색 오버레이 3종 공통 UI의 단일 지점 관리 구조 확보로 재사용성 및 유지보수성 향상
+- 뒤로가기, 탭 클릭, 검색 모달 오픈/포커스, 예외 페이지 UI 유지 등 테스트 항목 전부 정상 동작 확인
+- '나에게 선물하기' 클릭 시 동작하지 않던 크리티컬 버그 수정으로 주문 퍼널 정상화
 
 ---
 
-## 3) 커스텀 이벤트(header:ready) 구독 구조 전환을 통한 이벤트 바인딩 오류 해결
+## 공통 컴포넌트 렌더링 타이밍 경쟁 이슈 해결
 
 ### 결론
-- `complete.html`, `giftbox.html` 진입 시 `component.js`의 동적 DOM 주입 시점과 페이지 스크립트 실행 시점이 어긋나며 `.nav-item` 클릭 이벤트 바인딩이 누락되는 문제 발생
-- `DOMContentLoaded` 기반 이벤트 등록을 커스텀 이벤트(`header:ready`) 구독 구조로 전환하여 타이밍 경쟁을 근본적으로 제거
+`complete.html`/`giftbox.html`에서 헤더 버튼이 클릭되지 않던 문제를 `header:ready` 커스텀 이벤트 기반 구독 방식으로 해결함.
 
-### 1. 마주한 문제
-- `complete.html` 및 `giftbox.html` 진입 시 `component.js`의 동적 DOM 주입보다 페이지 스크립트가 먼저 실행되어 클릭 이벤트 바인딩 누락
-- `.nav-item` 이벤트 등록 로직이 리스너 외부(전역 스코프)에 위치해 아직 생성되지 않은 DOM 요소를 참조함에 따라 발생한 타이밍 오류
+### 작업내용
+- `component.js`에서 헤더/네비게이션 HTML 주입 완료 직후 `header:ready` 커스텀 이벤트 dispatch
+- `complete.js`, `giftbox.js`의 `DOMContentLoaded` 리스너를 `header:ready` 구독으로 변경
+- 파싱 시점에 즉시 실행되던 하단 네비게이션(`.nav-item`) 이벤트 바인딩 로직을 `header:ready` 콜백 내부로 이동
 
-### 2. 원인 분석
-- 헤더·네비게이션 HTML은 `component.js`에서 비동기적으로 주입됨
-- 반면 `complete.js`, `giftbox.js`는 `DOMContentLoaded` 시점에 곧바로 `.nav-item` 요소를 참조하려 시도
-- 두 스크립트의 실행 순서가 보장되지 않아 DOM 주입 완료 전에 이벤트 바인딩 코드가 먼저 실행되는 타이밍 경쟁(race condition) 발생
+### 마주한 문제와 해결 방향
+- `component.js`는 `defer`로 로드되나 `complete.js`/`giftbox.js`는 `defer`가 없어, 뒤로가기 버튼(`#btn-back`)과 검색 버튼(`#btn-search-open`)이 클릭되지 않는 문제 발생
+- 원인은 실행 순서: `complete.js`가 먼저 실행되어 `DOMContentLoaded` 리스너 A(버튼 바인딩)가 등록되지만 이 시점엔 헤더가 비어있어 `#btn-back`이 `null`로 반환되어 바인딩이 조용히 스킵됨. 이후 `component.js`의 리스너 B(헤더 주입)가 실행되지만 A는 다시 실행되지 않아 버튼이 끝내 바인딩되지 않음
+- `swap_scripts.js`로 스크립트 태그 위치만 변경하는 방식은 `defer` 스크립트가 태그 위치와 무관하게 파싱 완료 후 실행되므로 해결되지 않음을 확인
+- 해결 방법으로 두 가지를 검토: (1) `complete.js`, `giftbox.js`에 `defer` 추가하여 문서 순서대로 실행 보장 (2) `component.js`가 헤더 주입 완료 시 커스텀 이벤트를 dispatch하고 페이지 스크립트가 이를 구독하는 방식. 타이밍 경쟁 자체를 제거하는 견고함을 고려해 방법 2 채택
 
-### 3. 해결 방향
-- 타이밍을 맞추는 방식이 아닌, 타이밍 경쟁 자체를 없애는 방식으로 해결
-- DOM 주입 완료 신호를 커스텀 이벤트로 명시적으로 전달하고, 페이지 스크립트는 해당 신호를 구독하는 구조로 전환
+### 상세 작업 및 문제 해결
+- `component.js`에서 헤더 및 네비게이션 HTML 주입이 끝난 직후 `document.dispatchEvent(new Event('header:ready'))` 호출
+- `complete.js`, `giftbox.js`에서 `DOMContentLoaded` 리스너를 제거하고 `header:ready` 이벤트 리스너로 대체하여 그 안에서 `#btn-back` 등 버튼 바인딩 수행
+- 파일 하단에 전역으로 분리되어 파싱 시점에 즉시 실행되던 하단 네비게이션(`.nav-item`) 이벤트 바인딩 로직을 `header:ready` 콜백 내부로 이동시켜, 동적으로 주입된 네비게이션 요소를 안전하게 참조하도록 보장
+- `product.js`, `order.js` 등 이미 `defer`가 명시된 다른 서브페이지 스크립트는 `component.js` 이후 순차 실행이 보장되어 동일한 타이밍 이슈가 없음을 교차 검증
 
-### 4. 상세 작업 내용
-
-### 4-1) 커스텀 이벤트 Dispatch (`component.js`)
-- 헤더와 네비게이션 HTML 주입이 완전히 끝난 직후 `header:ready` 커스텀 이벤트를 명시적으로 발생시켜 완료를 알림
-  ```
-  document.dispatchEvent(new Event('header:ready'));
-  ```
-
-### 4-2) 커스텀 이벤트 Subscribe (`complete.js`, `giftbox.js`)
-- 기존 `DOMContentLoaded` 리스너 대신 `header:ready` 커스텀 이벤트를 구독하도록 변경
-- 파일 하단에 전역으로 분리되어 파싱 시점에 즉시 실행되던 하단 네비게이션 바(`.nav-item`) 이벤트 바인딩 로직을 `header:ready` 콜백 내부로 모두 이동
-- 이를 통해 동적으로 주입된 네비게이션 요소도 안전하게 참조 가능하도록 보장
-  ```javascript
-  document.addEventListener("header:ready", async () => { ... }
-  ```
-
-### 5. 결과
-- `component.js`의 DOM 주입 완료와 페이지 스크립트의 이벤트 바인딩 실행 순서가 명시적으로 보장됨
-- `complete.html`, `giftbox.html` 진입 시 `.nav-item` 클릭 이벤트 누락 현상 해결
+### 결과
+- `complete.html`, `giftbox.html`에서 뒤로가기 및 검색 버튼 클릭 정상 동작 확인
+- 타이밍 경쟁 자체를 제거하는 방식을 적용하여 네트워크/로딩 지연 환경에서도 버튼 이벤트가 안전하게 바인딩됨을 확보
 
 ---
 
-## 4) 하단 네비게이션 로그인 상태 연동 작업
+## 중복 및 데드 코드(이벤트 리스너) 일괄 제거
 
 ### 결론
-- 상단 네비게이션에 있던 유저 로그인 상태 아이콘·기능을 전역 범위의 하단 네비게이션(MY 탭)으로 이관
-- `component.js`에 전역 인증 상태 점검 로직을 신설하여 모든 페이지에서 로그인 상태에 따른 동적 UI가 일관되게 동작하도록 개선
+PR #3 리뷰에서 지적된 뒤로가기 버튼, 검색창, 하단 네비게이션 관련 중복/데드 코드를 전부 확인하여 삭제 완료.
 
-## 하단 네비게이션 로그인 상태 연동 작업
+### 작업내용
+- `complete.js`, `giftbox.js`에 남아있던 `#btn-back` 중복 이벤트 리스너 제거
+- `complete.js`, `giftbox.js`의 검색 오버레이 열기/닫기 중복 로직 제거
+- `giftbox.js`의 하단 네비게이션(`.nav-item`) 데드 코드 제거
 
-### 1. 작업 내용
-- 상단 네비게이션 바의 유저 로그인 상태 아이콘 및 기능을 전역 범위의 하단 네비게이션(MY 탭)으로 이관
-- `index.html` 우측 상단의 기존 상태 아이콘 버튼(`#btn-login-status`) 및 팝업/드롭다운 UI(`#login-status-dropdown`) 제거
-- `component.js`에 전역 인증 상태 점검 로직(`checkGlobalAuthStatus`) 신설
-- `home.js`의 기존 팝업 드롭다운 이벤트·로그아웃 로직을 제거하고, 커스텀 이벤트(`auth:updated`) 구독 구조로 전환
+### 마주한 문제와 해결 방향
+- `component.js`가 모든 서브페이지의 `#btn-back` 버튼 이벤트를 이미 처리하고 있음에도 `complete.js`/`giftbox.js`에서 동일 버튼에 별도 이벤트를 중복 바인딩하여, 조건 불일치로 `history.back()`이 중복 호출되거나 예측 불가능한 화면 전환이 발생할 수 있는 문제 확인 → 페이지별 스크립트의 중복 블록 삭제
+- `complete.js`/`giftbox.js`가 검색 오버레이에 `show` 클래스를 토글하나 실제 CSS에는 `open` 클래스만 정의되어 있어 해당 코드가 죽은 코드로 존재, 실제 동작은 `component.js`가 담당 → 혼란 방지를 위해 중복 코드 삭제
+- `giftbox.js`에 `header:ready` 시점에 `.nav-item` 클릭 이벤트를 등록하는 코드가 있으나, 하단 네비게이션은 `component.js`에서 헤더보다 나중에 렌더링되어 해당 시점엔 요소가 존재하지 않아 빈 목록을 대상으로 동작하는 데드 코드였음 → `component.js`의 `initNavGroup`이 이미 올바른 타이밍에 처리 중이므로 해당 코드 제거
 
-### 2. 마주한 문제
-- 로그인 상태 UI가 `index.html` 상단에만 존재해, 네비게이션 바가 있는 다른 서브 페이지(`giftbox.html`, `complete.html` 등)에서는 로그인 상태가 반영되지 않음
-- 페이지별로 인증 체크 로직을 각각 구현할 경우 코드 중복 및 유지보수 부담 발생
-- 상단 UI의 팝업/드롭다운 구조로 인해 코드가 불필요하게 복잡해지고, 하단 네비게이션과 로그인 상태 UI가 분리되어 있어 사용자 경험이 일관되지 않음
+### 상세 작업 및 문제 해결
+- `complete.js`, `giftbox.js` 내 `#btn-back` 클릭 이벤트 리스너 할당 블록 삭제, `component.js`가 전역적으로 단일 담당하도록 정리
+- `complete.js`, `giftbox.js` 내 검색 오버레이 `show` 클래스 토글 로직 삭제, `component.js`의 `open` 클래스 토글 로직만 유지
+- `giftbox.js` 내 `header:ready` 콜백에서 `.nav-item`에 클릭 이벤트를 등록하던 코드 삭제
 
-### 3. 상세 작업 및 문제 해결 과정
-
-### 3-1) 불필요해진 기존 상단 UI 제거 (`index.html`)
-- `index.html` 우측 상단에 표시되던 기존 상태 아이콘 버튼(`#btn-login-status`) 제거
-- 해당 버튼 클릭 시 노출되던 팝업/드롭다운 UI 전체(`#login-status-dropdown`) 및 로그아웃 버튼 제거로 코드 경량화 및 UI 단순화
-
-### 3-2) 글로벌 인증 연동 및 UI 제어 (`component.js`)
-- 하단 네비게이션 생성 로직(`getBottomNavHTML`) 내부의 MY 탭에 조작 가능한 ID 부여
-- **[핵심]** `component.js`에 전역 인증 상태 점검 로직(`checkGlobalAuthStatus`) 신설
-  - `index.html`뿐만 아니라 네비게이션 바가 존재하는 모든 서브 페이지(`giftbox.html`, `complete.html` 등)에서 서버(`/api/auth/me`)를 통해 유저 인증을 자동으로 체크
-- **[동적 UI 변경]**
-  - 로그아웃 상태: MY 탭 아이콘이 회색 속이 빈 사람 모양(`fa-regular fa-user`)으로, 텍스트가 `login`으로 변경되며 클릭 시 `login.html`로 이동
-  - 로그인 상태: 아이콘이 초록색으로 채워진 사람 모양(`fa-solid fa-user` & `.logged-in`)으로 변경되고 상단에 초록 점(Dot) 표출, 텍스트가 `my`로 변경되며 클릭 시 `mypage.html`로 직행
-
-### 3-3) 기존 로직의 의존성 제거 및 최적화 (`home.js`)
-- 기존 메인 페이지(`home.js`)에 존재하던 팝업 드롭다운 클릭 이벤트, 로그아웃 호출 로직 등 잉여 코드 전면 삭제
-- 메인 페이지 맞춤 추천 문구("OOO님을 위한 추천 상품") 기능 유지를 위해, `component.js`에서 발생시키는 커스텀 이벤트(`auth:updated`)를 구독하여 반응성 있게 동작하도록 최적화
-
-### 4. 참고 및 검토 사항
-- 로그인 상태 UI·기능이 하단 네비게이션(MY 탭)으로 일원화되어 모든 페이지에서 일관된 사용자 경험 제공
-- 전역 인증 상태 점검 로직 신설로 서브 페이지별 중복 구현 없이 인증 상태 자동 반영
-- 잉여 코드 제거 및 커스텀 이벤트 구독 구조 적용으로 코드 경량화 및 반응성 확보
-
-### 5. 배운 점
-- 인증 상태처럼 여러 페이지에서 공통으로 필요한 로직은 개별 페이지가 아닌 공통 모듈(`component.js`)에서 전역으로 관리해야 중복과 불일치를 줄일 수 있음
-- UI 상태 변경이 필요한 다른 스크립트(`home.js` 등)와는 직접 참조 대신 커스텀 이벤트로 느슨하게 연결하는 방식이 유지보수와 확장에 유리함
+### 결과
+- 세 가지 문제 모두 `component.js`로 관심사가 분리된 기능이 페이지별 스크립트에서 중복 처리되며 발생한 것으로 확인, 파편화된 잔여 코드 일괄 정리 완료
+- `complete.js`, `giftbox.js`에는 각 페이지 고유 로직(주문 데이터 조회, 선물함 목록 로딩 등)만 남도록 정리
 
 ---
 
-## 5) 서브페이지 공통 헤더 아이콘 수정
+## 하단 네비게이션 로그인 상태 연동 및 UI/UX 개선
 
-### 1. 작업 내용
-- 서브페이지 공통 헤더에서 불필요하게 노출되던 선물함 이동 아이콘 제거
-- 깨져 보이던 '더보기' 아이콘을 '주문내역' 아이콘으로 교체
-- 작업 중 발견한 아이콘 클래스 오타 수정
+### 결론
+상단 네비게이션에 있던 로그인 상태 관련 UI/기능을 하단 네비게이션 MY 탭으로 이관하고, 아이콘 표준화 및 렌더링 최적화를 진행함.
 
-### 2. 마주한 문제
-- 현재 페이지가 선물함 페이지임에도 서브페이지 공통 헤더에 선물함 이동 버튼이 그대로 노출되는 문제 발생
-- 기존 '더보기' 아이콘(`fa-thin fa-arrow-left`)의 폰트가 깨져 보이는 문제 발생
-- 아이콘 클래스에 `fa-solid fa-solid`와 같은 오타가 존재하여 정상적으로 렌더링되지 않을 가능성 존재
+### 작업내용
+- 상단 로그인 상태 버튼, 드롭다운, 로그아웃 UI 제거 및 하단 네비게이션 MY 탭으로 이관
+- `component.js`에 전역 인증 상태 점검 로직(`checkGlobalAuthStatus`) 추가, `/api/auth/me` 기반 로그인/로그아웃 상태별 동적 UI 구현
+- `home.js`의 팝업/로그아웃 잉여 코드 삭제, 맞춤 추천 문구 기능은 `auth:updated` 이벤트 구독으로 유지
+- 로그인 상태 깜빡임 현상 개선을 위한 `localStorage` 캐싱 적용
+- 하단 네비게이션 인라인 SVG를 FontAwesome 아이콘으로 교체, 아이콘 크기/색상/상태 점 레이아웃 조정
+- 선물함 페이지 중복 아이콘 제거, 깨진 '더보기' 아이콘을 '주문내역' 탭으로 교체
+- `style.css` 내 분산된 `.bottom-nav` 중복 코드 통합
 
-### 3. 상세 작업 및 문제 해결 과정
+### 마주한 문제와 해결 방향
+- 페이지 새로고침 시 API 응답 대기 시간 동안 로그아웃 상태가 먼저 노출되는 깜빡임 현상 발생 → 로그인 성공 시 `localStorage`에 상태 캐싱, `getBottomNavHTML` 렌더링 시점에 캐시 데이터를 즉시 반영하도록 수정
+- `style.css` 내 `.bottom-nav` 관련 코드가 780번대, 2200번대 두 군데로 분산되어 중복 관리되던 문제 → 하나로 통합하고 활성화 탭 효과를 상단 블록으로 병합
+- `checkGlobalAuthStatus` 처리 후 `updateActiveStates()` 호출 누락으로 `localStorage` 값과 실제 인증 상태 불일치 시 하단 탭 하이라이트가 깨지는 문제 → 누락된 호출 추가로 해결
+- 탭 활성화 시 `color: currentColor !important;`가 로그인 유저의 초록색 아이콘을 덮어씌워 디자인이 깨질 우려 → 해당 CSS 속성 삭제
 
-### 3-1) 불필요한 아이콘 제거
-- 현재 페이지가 선물함 페이지임에도 서브페이지 공통 헤더에 선물함 이동 버튼이 노출되는 문제를 해당 아이콘 제거로 해결
+### 상세 작업 및 문제 해결
 
-### 3-2) 깨진 아이콘 교체 및 신규 기능 대비
-- 폰트가 깨져 보이던 '더보기' 아이콘(`fa-thin fa-arrow-left`) 제거
-- 추후 주문내역 기능 추가를 위해 탭을 '주문내역'으로 변경하고 아이콘을 `fa-solid fa-receipt`로 교체
+**로그인 상태 및 인증 연동**
+- `index.html`에서 상단 우측 로그인 상태 버튼(`#btn-login-status`), 드롭다운 팝업 UI(`#login-status-dropdown`), 로그아웃 버튼 제거
+- `component.js`의 하단 네비게이션 MY 탭에 ID 부여, 전역 인증 상태 점검 로직(`checkGlobalAuthStatus`) 추가
+- 모든 서브 페이지(`giftbox.html`, `complete.html` 등)에서 `/api/auth/me`로 유저 인증 체크
+- 로그아웃 상태: 회색 빈 사람 아이콘(`fa-regular fa-user`), 텍스트 `login`, 클릭 시 `login.html` 이동
+- 로그인 상태: 초록색 사람 아이콘(`fa-solid fa-user`), 상단 초록 점 노출, 텍스트 `my`, 클릭 시 `mypage.html` 이동
+- `home.js`의 팝업/로그아웃 잉여 코드 전면 삭제
+- 메인 페이지 맞춤 추천 문구("OOO님을 위한 추천 상품") 기능 유지를 위해 `component.js`가 발생시키는 `auth:updated` 커스텀 이벤트를 구독하도록 최적화
 
-### 4. 참고 및 검토 사항
-- 수정된 파일: `public/js/component.js`
-- 추후 해당 버튼에 주문내역(영수증) 페이지로 연결하는 라우팅 작업 필요
+**UX 및 렌더링 최적화**
+- 로그인 성공 시 `localStorage`에 상태 캐싱
+- `getBottomNavHTML` 렌더링 시점에 캐시 데이터를 즉시 반영하여 깜빡임 현상 제거
 
-### 5. 배운 점
-- 공통 컴포넌트에 하드코딩된 아이콘/버튼은 페이지별 컨텍스트(현재 위치)를 고려하지 않으면 불필요하거나 어색한 UI가 노출될 수 있음
+**UI/UX 및 CSS 개선**
+- 하단 네비게이션 인라인 SVG 코드를 FontAwesome 아이콘(`fa-icon`)으로 전면 교체, 불필요한 SVG CSS 삭제
+- 아이콘 크기를 상단바와 통일감 있게 기존 기본 크기에서 20px로 확대
+- 로그인 상태 표시용 초록색 컬러를 디자인 톤에 맞게 조정
+- 로그인 유저 아이콘 색상 변경이 우선 적용되도록 CSS 우선순위 조정
+- 상태 점(Status Dot)의 위치(top, right) 및 테두리(2px)를 수정하여 우측 상단에 입체적으로 떠 있는 레이아웃 구현
+- 선물함 페이지 헤더의 중복 선물함 이동 아이콘 제거
+- 깨진 '더보기' 아이콘(`fa-thin fa-arrow-left`) 제거, '주문내역' 탭으로 변경 및 아이콘 교체
+- `style.css` 내 780번대, 2200번대로 분산되어 있던 `.bottom-nav` 관련 중복 코드를 하나로 통합, 활성화 탭 효과(`position: relative`, `::after` 밑줄 등)를 상단 블록으로 병합
+
+**하단 탭 렌더링 동기화 오류 수정 (component.js)**
+- 비동기로 로그인 상태를 확인(`checkGlobalAuthStatus`)하고 `myBtn.href`를 업데이트한 후 `updateActiveStates()`가 호출되지 않는 논리적 누락 존재
+- `localStorage` 값과 실제 인증 상태가 다를 경우 하단 탭의 현재 위치(`.active`) 하이라이트가 깨지는 문제를 해결
+
+**로그인 유저 아이콘 색상 유지 (style.css)**
+- 로그인 상태에서 마이페이지 탭 활성화 시 의도된 초록색 아이콘이 유지되어야 하나, 탭 활성화 시 덮어씌워지던 검은색 속성(`color: currentColor !important;`)으로 디자인이 깨질 우려 존재
+- 해당 코드를 삭제하여 로그인 유저 아이콘 색상이 정상 유지되도록 수정
+
+### 결과
+- 로그인 상태 UI가 하단 네비게이션 MY 탭으로 일원화되어 전역 서브 페이지에서 일관되게 동작
+- 새로고침 시 로그인 상태 깜빡임 현상 해소
+- 아이콘 체계가 FontAwesome으로 표준화되고 스타일 코드 중복 제거로 용량 최적화
+- 후속 작업: 주문내역(영수증) 페이지 연결 라우팅 필요
 
 ---
 
-## 6) CSS 리팩토링 (인라인 스타일 분리)
+## 로그아웃 캐시 삭제 누락 수정 및 죽은 CSS 정리
 
-### 1. 작업 내용
-- `mypage.html`, `giftuse.html`, `giftbox.html`, `complete.html` 내부의 `<style>` 태그 CSS 코드를 `public/css/style.css`로 통합
-- 페이지별 네임스페이스(Namespace) 클래스를 적용해 동일한 이름의 클래스 충돌 방지
-- 병합 과정에서 발견된 마이페이지 깜빡임(Flicker) 현상 개선
+### 결론
+로그아웃 시 `localStorage`의 `isLoggedIn` 캐시가 삭제되지 않던 버그를 수정하고, 더 이상 참조되지 않는 로그인 드롭다운 관련 CSS를 정리함.
 
-### 2. 마주한 문제
-- CSS 코드가 각 HTML 파일 내부 `<style>` 태그에 흩어져 있어 유지보수가 어렵고, 스타일 관리가 분산됨
-- `body`, `.tab-btn.active`, `.integrated-card`처럼 여러 페이지에서 동일한 이름의 클래스를 사용하고 있어, 이를 그대로 `style.css`에 병합할 경우 페이지 간 스타일이 서로 충돌해 기능·디자인이 깨질 위험 존재
-- 마이페이지 진입 시 데이터 통신(API) 전에 빈 화면이나 기본값이 먼저 노출되는 깜빡임(Flicker) 현상 발생
+### 작업내용
+- `mypage.js` 로그아웃 핸들러에서 `localStorage`의 `isLoggedIn` 캐시 삭제 로직 추가
+- `style.css` 내 상단 헤더 로그인 드롭다운 관련 죽은 CSS 코드 삭제
 
-### 3. 상세 작업 및 문제 해결 과정
+### 마주한 문제와 해결 방향
+- 로그아웃 시 `localStorage`의 `isLoggedIn` 캐시가 삭제되지 않는 문제 발견: 로그인 성공 시 저장된 `isLoggedIn` 값이 인증 체크 실패 시에만 지워지고, `mypage.js`의 로그아웃 핸들러는 `/api/auth/logout` 호출 후 `login.html`로 리다이렉트만 할 뿐 해당 캐시를 지우지 않아, 로그아웃 직후 다른 페이지 이동 시 `checkGlobalAuthStatus()` 응답 전까지 하단 MY 탭이 잠깐 로그인 상태(초록 아이콘, 점, mypage.html 링크)로 그려지는 깜빡임 재발 및 오탭 시 마이페이지로 잘못 이동하는 문제 확인 → `mypage.js` 로그아웃 핸들러에서 `/api/auth/logout` 성공 직후 `login.html` 이동 전에 `localStorage.removeItem('isLoggedIn')` 추가로 해결
+- 상단 헤더 로그인 드롭다운 HTML은 삭제되었으나 관련 CSS(`.login-status-dropdown`, `.login-status-nickname`, `.login-status-welcome`, `.login-status-divider`, `.login-status-logout`)가 `style.css`에 그대로 남아있는 죽은 코드 확인 → 더 이상 참조되지 않는 해당 CSS 코드 삭제
 
-### 3-1) HTML 파일 수정 (네임스페이스 클래스 추가 및 `<style>` 삭제)
-- 각 HTML 파일의 `<body>` 태그에 고유 클래스를 추가하여 페이지를 명시하고, 기존 `<style>` 블록 삭제
-- `mypage.html`: `<body class="page-mypage">`
-- `giftuse.html`: `<body class="page-giftuse">`
-- `giftbox.html`: `<body class="page-giftbox">`
-- `complete.html`: `<body class="page-complete">`
+### 상세 작업 및 문제 해결
 
-### 3-2) `style.css` 병합 및 충돌 방지 처리
-- 추출한 각 CSS 코드를 `style.css` 최하단에 병합하되, 해당 페이지에서만 스타일이 적용되도록 최상위 선택자를 페이지 클래스로 감싸서(prefix) 적용
-- 각 파일의 공통 속성이 필요한 부분은 예외적으로 충돌 여부 확인 후 적용
+**로그아웃 캐시 삭제 누락 수정 (mypage.js)**
+- 로그아웃 핸들러에서 `/api/auth/logout` 호출 성공 후, `login.html` 리다이렉트 전에 `localStorage.removeItem('isLoggedIn')` 추가
+- 로그아웃 직후 하단 MY 탭이 일시적으로 로그인 상태로 표시되던 깜빡임 및 오탭 시 마이페이지 이동 문제 해결
 
-**예시 (`giftuse.html` 스타일 변환)**
-```css
-/* 변경 전 (giftuse.html 내부) */
-body { background-color: #f2f2f2; }
-.main-content { padding-left: 0 !important; }
+**죽은 CSS 코드 정리 (style.css)**
+- 더 이상 참조되지 않는 상단 헤더 로그인 드롭다운 관련 CSS(`.login-status-dropdown`, `.login-status-nickname`, `.login-status-welcome`, `.login-status-divider`, `.login-status-logout`) 전체 삭제
 
-/* 변경 후 (style.css 내부) */
-body.page-giftuse { background-color: #f2f2f2; }
-.page-giftuse .main-content { padding-left: 0 !important; }
+### 결과
+- 로그아웃 후 하단 MY 탭 상태 표시 깜빡임 및 오탭으로 인한 잘못된 페이지 이동 문제 해소
+- 사용하지 않는 CSS 제거로 스타일시트 용량 최적화 및 유지보수성 향상
+
+---
+
+## 마이페이지 프로필 관리 및 구조 개선
+
+### 결론
+마이페이지 프로필 관리, 서비스 정책, 구매 통계 기능을 완성하고, 오버레이 로직 모듈화 및 인라인 CSS 제거 등 유지보수성과 성능을 개선함.
+
+### 작업내용
+- 프로필 관리 오버레이 신설, 닉네임 API 연동 및 프로필 URL 클립보드 복사 기능(토스트 알림 포함) 추가
+- 서비스 정책 3종(이용약관, 개인정보처리방침, 페널티 정책) 오버레이 구현 및 다중 트리거 연동
+- 전체/받은/보낸/사용완료 선물 카운트 API 연동 및 '사용 완료' 통계 클릭 시 선물함 페이지 라우팅 연결
+- 오버레이 열기/닫기 로직 공통 함수로 모듈화 및 유저 데이터 캐싱(Pre-fetch) 도입
+- 인라인 CSS 전면 제거 및 초기 로드 시 렌더링 깜빡임(FOUC) 방지 로직 추가
+- 사용하지 않는 레거시 UI(검수/스토어/판매자 메뉴, 팔로워 통계) 및 관련 CSS 삭제
+
+### 상세 작업
+
+**기능 추가**
+- 프로필 관리 오버레이를 신설하여 닉네임 API를 연동하고, 사용자가 본인 계정 정보를 직관적으로 확인할 수 있도록 구현
+- 프로필 URL 클립보드 복사 기능(토스트 알림 포함)을 추가하여 이벤트 공유 및 친구 초대 시 편의성 확보
+- 하단 이용 정책 3종(이용약관, 개인정보처리방침, 페널티 정책) 오버레이를 구현하고, 하단 푸터 버튼과 '설정' 창 내부 양쪽에서 열리도록 다중 트리거 연동하여 접근 동선 확장
+- 전체/받은/보낸/사용완료 선물 카운트 API를 연동하고, '사용 완료' 통계 클릭 시 선물함의 사용 완료 탭(`giftbox.html`)으로 바로 이동하도록 라우팅 연결하여 통계 수치와 상세 내역이 유기적으로 이어지도록 개선
+
+**구조 개선 및 최적화**
+- 각 오버레이마다 중복 작성되던 열기/닫기 스크립트를 공통 함수로 묶어 모듈화
+- 오버레이 오픈 시 호출되는 유저 데이터를 로컬 변수에 캐싱 처리하여 동일 API의 불필요한 재호출 방지
+- HTML 태그 내 하드코딩된 `style="..."` 인라인 속성을 모두 제거하고 외부 CSS로 분리
+- 화면 초기 로드 시 발생하는 깜빡임 현상(FOUC) 방어 로직 추가
+- 기획 변경으로 사용되지 않게 된 메뉴 3종(검수/스토어/판매자) 및 팔로워 통계 UI와 관련 CSS 클래스 전부 삭제
+
+### 결과
+- 마이페이지에서 프로필 관리, 서비스 정책 확인, 구매 통계 확인까지 주요 기능 완성
+- 오버레이 로직 중복 제거 및 데이터 캐싱으로 유지보수성 향상과 불필요한 네트워크 호출 방지
+- 인라인 CSS 제거로 HTML/CSS 역할 분리 및 디자인 일관성 확보, FOUC 방지로 부드러운 화면 전환 제공
+- 데드 코드 제거로 파일 용량 및 로딩 성능 최적화
+
+---
+
+## PR 피드백 반영: 변수 스코프 및 캐싱 로직 개선
+
+### 결론
+리뷰에서 지적된 로그아웃 시 `ReferenceError` 발생 가능성, API 중복 호출, 오타, 미사용 CSS 4건을 모두 확인하여 수정 완료.
+
+### 작업내용
+- `mypage.js`의 `cachedUserData` 변수 선언 위치를 `DOMContentLoaded` 콜백 최상단으로 이동
+- 페이지 초기 로드 시 조회한 유저 정보를 `cachedUserData`에 캐싱하여 재사용하도록 수정
+- 패널티 정책 문구 오타('polygon' → '폭언') 수정
+- `style.css` 내 미사용 `.policy-item` 등 관련 스타일 삭제
+
+### 마주한 문제와 해결 방향
+- `mypage.js`의 로그아웃 클릭 핸들러(83번째 줄)에서 `cachedUserData = null`을 사용하나, 실제 변수 선언(`let cachedUserData = null`)은 220번째 줄에 위치. 그 사이(129번째 줄)에 `/api/gifts` `await`가 있어, 해당 통신이 끝나기 전 로그아웃을 누르면 아직 선언되지 않은 변수를 참조해 `ReferenceError` 발생 가능. 이 에러가 `try/catch`보다 앞에서 발생해 캐치되지 않고, 이후 로그아웃 API 호출·`localStorage` 정리·페이지 이동이 통째로 실행되지 않는 문제 확인 → `let cachedUserData = null;` 선언을 `DOMContentLoaded` 콜백 최상단(로그아웃 핸들러 등록보다 먼저 실행되는 위치)으로 이동해 해결
+- 페이지 로드 시 `/api/auth/me`로 유저 정보를 이미 호출함에도, "로그인 정보"/"프로필 관리" 오버레이를 처음 열 때 `ensureUserData()`가 이 결과를 재사용하지 않고 동일 API를 재호출하는 문제 확인 → 최초 호출 결과를 `cachedUserData`에 캐싱하여 재사용하도록 수정
+- 패널티 정책 표에 "폭언"이 들어가야 할 자리에 "polygon"이 잘못 표기된 오타 확인 → 문구 수정
+- 정책 그리드 섹션 HTML 삭제 이후 `style.css`의 `.policy-item` 관련 스타일이 참조되지 않는 죽은 코드로 남아있음 확인 → 해당 스타일 삭제
+
+### 상세 작업 및 문제 해결
+
+**변수 스코프 위치 조정 (mypage.js)**
+- `let cachedUserData = null;` 선언을 `DOMContentLoaded` 이벤트 리스너 최상단으로 이동
+- `/api/gifts` 등 비동기 API 응답 완료 전 로그아웃을 시도해도 변수가 선언되어 있어 `ReferenceError` 없이 캐시 초기화 및 로그아웃 플로우가 안전하게 처리되도록 개선
+
+**사용자 정보 캐싱 로직 적용 (mypage.js)**
+- 페이지 초기 로드 시 `/api/auth/me` 호출 결과를 `cachedUserData = user;`로 할당
+- "로그인 정보", "프로필 관리" 오버레이 오픈 시 호출되는 `ensureUserData()`가 캐시된 데이터를 재사용하도록 하여 불필요한 API 중복 요청 방지
+
+**오타 수정 (mypage.html)**
+- 패널티 정책 문구의 'polygon'을 '폭언'으로 수정
+
+**미사용 CSS 데드 코드 정리 (style.css)**
+- 더 이상 사용되지 않는 `.policy-item`, `.policy-grid-section`, `.policy-grid` 관련 스타일 블록 전면 삭제
+
+### 결과
+- 네트워크 지연 환경에서도 로그아웃 기능이 안정적으로 동작함을 확인
+- 유저 정보 조회 API 중복 호출 제거로 네트워크 효율성 개선
+- 사용자 노출 정책 문구 오타 수정으로 정확성 확보
+- 미사용 CSS 제거로 파일 용량 및 유지보수성 개선
+
+---
+
+## 회원가입 유효성 검사 고도화 및 UI 리팩토링
+
+### 결론
+회원가입 페이지의 유효성 검사 로직을 백엔드 명세에 맞게 고도화하고, 인라인 스타일 제거 및 공통 헤더 모듈화 등 웹 표준과 접근성을 강화함.
+
+### 작업내용
+- 이메일/비밀번호/닉네임 검사 로직을 `validateForm` 함수로 분리
+- 백엔드 에러 코드를 각 입력칸 하단에 인라인으로 매핑하여 표시(`errorTarget`)
+- 비밀번호 입력 시 실시간 유효성 검사 및 에러 피드백 고도화
+- 하드코딩된 인라인 스타일 제거 및 CSS 클래스화
+- 공통 헤더(`component.js`) 연동 및 홈 버튼 라우팅 이벤트 삭제
+- 웹 표준 준수(`autocomplete` 속성 수정) 및 A11y 강화(`aria-invalid`, `aria-live`)
+
+### 마주한 문제와 해결 방향
+- 서버(DB)에서 반환하는 에러 코드(`EMAIL_ALREADY_EXISTS`, `COMMON_PASSWORD`, `NICKNAME_ALREADY_EXISTS`)가 전역 에러 박스에 표시되어, 중복 이메일이나 흔한 비밀번호 입력 시 사용자가 어느 칸이 문제인지 즉각 파악하기 어려운 문제 → 각 입력칸(`document.getElementById`) 바로 아래에 붉은색으로 렌더링하도록 로직 추가
+- 비밀번호 입력 규칙 위반 여부를 "가입하기" 버튼을 눌러야만 알 수 있어 불필요한 서버 통신과 사용자 피로도 발생 → 비밀번호 `input` 이벤트에서 타이핑 즉시 강도 표시 및 구체적인 에러(8자 미만, 공백 포함 등)를 실시간 렌더링하고, 조건 충족 시 실시간으로 에러 텍스트 제거(`clearPasswordError`)
+- `signup.html`에 `<p style="...">` 형태의 인라인 스타일이 남용되어 CSSOM 렌더링 성능 저하 및 CSP 위반 소지 존재 → 인라인 스타일 제거 후 `style.css`에 `.auth-inline-error`, `.auth-header` 등 클래스로 분리
+- 하드코딩된 헤더로 인해 다른 페이지(마이페이지, 로그인 등)와 헤더 디자인 및 로직(뒤로가기, 돋보기 기능)이 중복 관리되는 문제 → `component.js`를 통한 공통 서브 헤더 동적 마운트로 전환, `signup.js` 내 불필요해진 홈 버튼 라우팅 이벤트 삭제
+- 닉네임 입력칸의 `autocomplete="nickname"`이 웹 표준에 없는 비표준 속성으로 브라우저 비밀번호 관리자 연동이 정상 동작하지 않는 문제 → `autocomplete="username"`으로 변경, `aria-invalid`/`aria-live` 속성을 함께 제어하여 스크린 리더 환경에서도 에러 인지 가능하도록 개선
+
+### 상세 작업 및 문제 해결
+
+**유효성 검사 모듈화**
+- 이벤트 리스너 내부에 혼재되어 있던 이메일/비밀번호/닉네임 검사 로직을 `validateForm` 함수로 분리
+- 백엔드 검증 규칙(길이, 공백, 정규식 등)과 100% 일치하도록 검증 체계 정비
+
+**백엔드 에러 코드 인라인 매핑**
+- 서버 에러 코드를 전역 에러 박스 대신 각 입력칸 바로 아래에 표시하도록 `errorTarget` 로직 추가
+
+**비밀번호 실시간 유효성 검사**
+- 비밀번호 `input` 이벤트 리스너를 고도화하여 강도 표시와 함께 하단 실시간 에러 텍스트 렌더링
+- 조건 충족 시 `clearPasswordError`로 실시간 에러 텍스트 제거
+
+**인라인 스타일 제거 및 CSS 클래스화**
+- `signup.html` 내 `<p style="...">` 인라인 스타일 전면 제거
+- `style.css`에 `.auth-inline-error`, `.auth-header` 등 클래스로 분리
+
+**공통 헤더 모듈화**
+- 하드코딩된 투명 헤더 태그 제거, `<script src="js/component.js">` 삽입으로 공통 서브 헤더 동적 마운트
+- `signup.js` 내 불필요해진 홈 버튼 라우팅 이벤트 삭제
+
+**웹 표준 및 A11y 강화**
+- 닉네임 입력칸의 `autocomplete="nickname"`을 `autocomplete="username"`으로 변경
+- 에러 발생 시 `aria-invalid`, `aria-live` 속성이 완벽히 제어되도록 수정
+
+### 결과
+- 프론트엔드 규칙(형식, 길이) 위반 시 Submit 차단 및 각 입력칸 하단 에러 표시 정상 확인
+- 중복 이메일 등 백엔드 409 에러 발생 시 각 입력칸 하단 에러 표시 및 글로벌 에러 폴백 작동 확인
+- 비밀번호 타이핑 시 실시간 조건 검사 및 강도 뱃지 정상 렌더링 확인
+- CSS 클래스 분리 후 디자인 규격 및 공통 헤더 렌더링 정상 작동 확인
+
+---
+
+## PR 피드백 반영: 접근성, 인라인 스타일, 에러 매핑 개선
+
+### 결론
+PR 리뷰에서 지적된 스크린리더 접근성 문제, 인라인 스타일 잔존, 백엔드 에러 코드 매핑 부족 3건을 모두 반영 완료.
+
+### 작업내용
+- 비밀번호 실시간 검증 시 `aria-live` 속성을 `assertive`에서 `polite`로 변경, 불필요한 재발화 및 중복 포커스 호출 방지
+- `signup.html`/`signup.js`에 남아있던 인라인 스타일을 전면 제거하고 CSS 클래스(`classList`) 기반 제어로 전환
+- 접두어 기반 `getErrorTarget` 헬퍼 함수를 도입하여 백엔드 에러 코드-필드 매핑을 동적으로 처리
+
+### 마주한 문제와 해결 방향
+- `signup.js`의 password `input` 리스너에서 조건 미충족 시 `showError`가 매번 `aria-live="assertive"`를 세팅하고 `focusElement.focus()`를 호출하여, 8자를 채우기 전까지 한 글자 입력할 때마다 스크린리더가 메시지를 반복 재발화하며 읽던 내용을 끊는 문제 발생 → `aria-live`를 `polite`로 변경하고 메시지 텍스트가 실제로 변경될 때만 갱신하도록 수정, 이미 포커스된 입력창에 매 keystroke마다 재호출되던 `.focus()` 제거
+- PR 설명에는 인라인 스타일을 CSS 클래스로 이전했다고 되어 있으나 실제로는 `signup.html`에 `style="position: relative;"`, `style="display: none;"` 등이 여전히 남아있고, `signup.js`에서도 `strengthIndicator.style.color`로 강도 표시 색상을 직접 지정하여 CSS 중앙 관리 취지에 어긋나는 문제 확인 → `.password-input-with-badge`, `.badge-weak/.badge-medium/.badge-strong` 등 클래스를 추가해 `classList` 토글 방식으로 전환
+- `ERROR_MESSAGES`에는 `EMAIL_TOO_LONG`, `INVALID_PASSWORD_FORMAT`, `NICKNAME_TOO_SHORT` 등 다양한 에러 코드가 정의되어 있으나, 실제 필드 하단 표시를 담당하는 `errorTarget` 매핑에는 `EMAIL_ALREADY_EXISTS`/`COMMON_PASSWORD`/`NICKNAME_ALREADY_EXISTS` 3개만 등록되어, 프론트 검증을 우회한 서버 응답이 이 외의 코드를 반환할 경우 필드별 인라인 표시 대신 전역 에러박스로 떨어지는 문제 확인 → 코드 접두어(`EMAIL_`/`PASSWORD_`/`NICKNAME_`) 기준으로 대상 필드를 자동 결정하는 헬퍼 함수로 일반화
+
+### 상세 작업 및 문제 해결
+
+**스크린리더 접근성(a11y) 개선**
+- `aria-live` 속성을 `polite`로 변경하여 입력 흐름을 방해하지 않도록 수정
+- 동일 메시지 재발화 방지 및 매 keystroke마다 호출되던 불필요한 `.focus()` 중복 호출 제거
+
+**인라인 스타일 제거 및 CSS 중앙화**
+- HTML/JS에 흩어져 있던 인라인 스타일(`style="..."`, `strengthIndicator.style.color` 등)을 전면 제거
+- CSS 클래스 기반(`classList`) 제어로 전환하여 관심사 분리
+
+**백엔드 에러 코드 필드 매핑 동적화**
+- 접두어 기반의 `getErrorTarget` 헬퍼 함수 도입
+- 신규 에러 코드에 대한 자동 매핑 및 공통 에러 Fallback 구조 구축
+
+### 결과
+- 비밀번호 입력 중 스크린리더 재발화 및 포커스 중복 문제 해소로 접근성 개선
+- 인라인 스타일 제거 및 CSS 클래스 기반 제어로 스타일 중앙 관리 체계 확립
+- 에러 코드 매핑이 접두어 기반으로 자동 처리되어, 정의된 모든 에러 코드에 대해 필드별 인라인 표시가 일관되게 동작
+
+---
+
+## PR 피드백 반영: BE 검증 정책 일치화
+
+### 결론
+BE 검증 정책과의 불일치가 확인된 닉네임 공백 처리, 에러 fallback 구분, FE·BE 검증 순서 3건을 모두 BE 명세에 맞게 수정 완료.
+
+### 작업내용
+- 닉네임 입력값의 FE `trim()` 처리를 제거하고 원본을 BE로 전달하도록 수정
+- 미등록 서버 에러 코드에 대한 fallback 처리를 `NETWORK_ERROR`에서 `INTERNAL_SERVER_ERROR` 분기로 분리
+- 이메일 및 닉네임의 FE 유효성 검사 순서를 BE 구현과 동일하게 변경
+
+### 마주한 문제와 해결 방향
+- FE에서 닉네임의 앞뒤 공백을 `trim()`으로 제거한 후 BE에 전달하여, 사용자가 실제로 공백을 입력했는지를 BE가 확인할 수 없어 공백 거부 정책이 적용되지 않는 문제 확인 → `nicknameInput.value.trim()` 대신 `nicknameInput.value`로 원본을 전달하여 BE에서 공백 여부를 최종 판단하도록 수정
+- `catch`에서 등록되지 않은 오류 코드가 반환되면 실제로는 네트워크 문제가 아님에도 `NETWORK_ERROR`로 fallback되어 "네트워크 연결을 확인해 주세요"라는 잘못된 안내가 표시되는 문제 확인 → 실제 `NETWORK_ERROR`일 때만 네트워크 안내를 사용하고, 그 외 미등록 서버 오류는 `error.message` 또는 `INTERNAL_SERVER_ERROR`로 처리하도록 분기 변경
+- 이메일(FE: 길이→형식, BE: 형식→길이)과 닉네임(FE: 형식→길이, BE: 길이→형식)의 검증 순서가 FE와 BE에서 서로 달라, 두 조건을 동시에 위반하는 값 입력 시 FE 화면 검사와 API 직접 호출 시 서로 다른 오류가 반환되는 문제 확인 → PR의 검증 규칙 일치 목적에 맞게 검사 순서도 BE 구현과 동일하게 통일
+
+### 상세 작업 및 문제 해결
+
+**닉네임 공백 검증을 위한 원본 데이터 전달**
+- `const nickname = nicknameInput.value.trim();`을 `const nickname = nicknameInput.value;`로 변경
+- BE가 공백 포함 여부를 원본 그대로 최종 판단할 수 있도록 FE의 `trim()` 처리 제거
+
+**서버 오류와 네트워크 오류 fallback 분리**
+- 기존 `ERROR_MESSAGES[errorCode] || ERROR_MESSAGES.NETWORK_ERROR` 방식에서, 등록된 코드가 없을 경우 `error?.message` 또는 `ERROR_MESSAGES.INTERNAL_SERVER_ERROR`로 대체하도록 수정
+- 실제 네트워크 오류와 미등록 서버 오류를 구분하여 사용자에게 정확한 원인 안내
+
+**FE·BE 검증 순서 통일**
+- 이메일: 길이 검사 후 형식 검사 순서였던 것을 형식 검사 후 길이 검사 순서로 변경(BE와 동일화)
+- 닉네임: 허용 문자 형식 검사 후 길이 검사 순서였던 것을 길이 검사 후 허용 문자 형식 검사 순서로 변경(BE와 동일화)
+
+### 결과
+- 닉네임 공백 거부 정책이 BE에서 의도대로 정상 적용됨
+- 미등록 서버 오류 발생 시 네트워크 문제로 오인되지 않고 정확한 오류 안내 제공
+- 이메일·닉네임 동시 위반 케이스에서도 FE와 BE가 동일한 오류를 반환하도록 일관성 확보
+
+---
+
+## PR 피드백 재검토 반영: 에러 코드 매핑 로직 수정
+
+### 결론
+`getErrorTarget` 매핑 로직이 코드 접두어(`startsWith`) 기준으로 동작해 `COMMON_PASSWORD` 등 필드명이 앞에 위치하지 않는 에러 코드가 누락되던 문제를 확인, `includes` 방식으로 전환하여 해결함.
+
+### 작업내용
+- `getErrorTarget` 헬퍼의 판별 방식을 `startsWith`에서 `includes`로 변경
+
+### 마주한 문제와 해결 방향
+- `getErrorTarget`이 `code.startsWith('PASSWORD_')` 방식으로 동작하여, `PASSWORD_`로 시작하지 않고 `COMMON_`으로 시작하는 `COMMON_PASSWORD`는 조건에 걸리지 않아 비밀번호 칸이 아닌 전역 에러창으로 빠지는 문제 확인. `COMMON_PASSWORD`는 필드별 인라인 에러 기능 도입의 계기가 된 케이스라 특히 문제가 됨. 같은 이유로 `INVALID_EMAIL_FORMAT`, `REQUIRED_NICKNAME`처럼 필드명이 코드 중간/뒤에 위치한 코드들도 동일하게 매핑에서 누락 → `startsWith` 대신 `includes`를 사용해 필드명이 코드 어디에 위치하든 매칭되도록 수정
+
+### 상세 작업 및 문제 해결
+- `getErrorTarget` 헬퍼의 판별 로직을 아래와 같이 `includes` 기반으로 변경
+
+```js
+const getErrorTarget = (code) => {
+  if (!code) return null;
+  if (code.includes('EMAIL')) return document.getElementById('email');
+  if (code.includes('PASSWORD')) return document.getElementById('password');
+  if (code.includes('NICKNAME')) return document.getElementById('nickname');
+  return null;
+};
 ```
-- 위 방식으로 다른 페이지에 영향을 주지 않고 안전하게 CSS를 하나로 통합
 
-### 3-3) 마이페이지 깜빡임(Flicker) 현상 개선
-- 데이터 통신(API) 전에 빈 화면이나 기본값이 노출되는 문제를 해결하기 위해 로딩 완료 전까지 body를 숨김 처리(`opacity`, `visibility`)하도록 수정
-- `mypage.js`에서 유저 데이터 패칭 완료 후 화면이 부드럽게 렌더링되도록 로직 추가
+- `COMMON_PASSWORD`를 포함해 `EMAIL`, `PASSWORD`, `NICKNAME` 키워드가 코드 어디에 위치하든 해당 필드 하단에 인라인 에러가 정상 표출되도록 매핑 대상 확대
+- 키워드가 포함되지 않은 알 수 없는 서버 에러 및 전역 에러(`INTERNAL_SERVER_ERROR` 등)는 기존과 동일하게 폼 하단 전역 에러 박스로 fallback 처리됨을 재확인
 
-### 3-4) 검증
-- 수정된 4개 페이지(`mypage`, `giftuse`, `giftbox`, `complete`)를 로컬 서버에서 렌더링하여 레이아웃·배경색이 깨지지 않았는지 교차 확인
-
-### 4. 참고 및 검토 사항
-- 수정된 파일
-  - `public/mypage.html`, `public/giftuse.html`, `public/giftbox.html`, `public/complete.html`: 인라인 스타일 제거 및 body 네임스페이스 추가
-  - `public/css/style.css`: 각 페이지 전용 스타일 코드 병합
-  - `public/js/mypage.js`: 유저 데이터 패칭 완료 후 화면이 부드럽게 렌더링되도록 로직 추가
-- 확인 사항
-  - [x] 각 페이지 레이아웃이 기존과 동일하게 유지되는지 확인
-  - [x] 마이페이지 진입 시, 미로그인 리다이렉트나 데이터 렌더링 과정에서 깜빡임이 없는지 확인
-
-### 5. 배운 점
-- 여러 페이지의 CSS를 하나의 파일로 병합할 때는 클래스명 중복 여부를 사전에 파악하고, 네임스페이스 패턴으로 스코프를 명확히 분리해야 예상치 못한 스타일 충돌을 방지할 수 있음
-- 데이터 패칭이 필요한 화면은 로딩 완료 시점과 화면 표시 시점을 분리해서 제어해야 깜빡임 없는 자연스러운 사용자 경험을 제공할 수 있음
+### 결과
+- `COMMON_PASSWORD` 케이스 재테스트 결과 비밀번호 칸 하단에 인라인 에러 정상 표시 확인
+- `INVALID_EMAIL_FORMAT`, `REQUIRED_NICKNAME` 등 필드명 위치와 무관하게 인라인 매핑 정상 동작 확인
+- 미등록 키워드 발생 시 기존 전역 에러 박스 fallback 동작이 그대로 유지됨을 확인
 
 ---
 
-## 7) 마이페이지 정책 오버레이 구현 및 문구 수정
+## PR 피드백 재검토 반영: 닉네임 공백 검사 순서 동기화
 
-### 1. 작업 내용
-- 마이페이지 하단 이용 정책·패널티 정책·개인정보처리방침 버튼에 풀스크린 오버레이 UI 3종 구현
-- 각 버튼-오버레이-닫기 버튼 간 토글 이벤트 연동
-- 임시 텍스트로 배치했던 정책 본문을 실제 정책 내용으로 교체하고 서비스명·불필요 조항 정리
+### 결론
+닉네임 정규식에 공백이 허용되어 FE·BE의 검사 순서 및 에러 메시지가 불일치하던 문제를 확인, 정규식 및 검증 순서를 BE 정책과 동일하게 수정 완료.
 
-### 2. 마주한 문제
-- 마이페이지 하단의 이용 정책, 패널티 정책, 개인정보처리방침 버튼이 클릭해도 아무 동작을 하지 않는 상태였음
-- 실제 정책 문구가 확정되지 않아 UI 구현 단계에서는 본문 콘텐츠를 채울 수 없었음
-- 이후 정책 문구를 반영하는 과정에서, 기본 템플릿에 있던 `[서비스명]` 같은 플레이스홀더 문구와 서비스와 무관한 불필요 조항(개인정보 보호책임자 등)이 그대로 남아 문맥이 어색했음
+### 작업내용
+- 닉네임 정규식에서 공백 허용(`\s`)을 제거
+- FE 닉네임 검증 순서를 공백 검사 → 길이 검사 → 허용 문자(정규식) 검사 순으로 변경
 
-### 3. 상세 작업 및 문제 해결 과정
+### 마주한 문제와 해결 방향
+- FE 닉네임 정규식(`/^[가-힣a-zA-Z0-9\s]+$/`)에 `\s`가 포함되어 공백이 허용되는 반면, BE는 공백을 허용하지 않고 길이 검사보다 먼저 `INVALID_NICKNAME_FORMAT`으로 처리하여, 공백과 길이를 동시에 위반하는 값(`"a        "`) 입력 시 FE는 `NICKNAME_TOO_LONG`, BE는 `INVALID_NICKNAME_FORMAT`으로 서로 다른 에러를 반환하는 문제 확인 → 정규식에서 `\s`를 제외하고, FE 검증 순서를 공백 검사 → 길이 검사 → 허용 문자 검사 순으로 변경하여 BE 정책과 일치시킴 (닉네임 원본 전달을 위한 `trim()` 미적용은 그대로 유지)
 
-### 3-1) 정책 오버레이 UI 구현
-- 마이페이지 하단의 이용 정책, 패널티 정책, 개인정보처리방침 버튼 클릭 시 나타나는 풀스크린 오버레이 창 3개 추가
-- 각 버튼 클릭 시 해당 정책 오버레이가 부드럽게 나타나고, 좌측 상단 '뒤로가기' 버튼 클릭 시 닫히도록 자바스크립트 이벤트 연동
-- 실제 정책 텍스트가 확정되기 전까지 사용할 수 있도록 본문 영역에 `텍스트 놓일 곳` 임시 문구 배치
+### 상세 작업 및 문제 해결
+- 닉네임 정규식에서 `\s`를 제거하여 공백이 포함된 입력이 형식 오류로 처리되도록 수정
+- FE 검증 순서를 ① 공백 검사 → ② 길이 검사 → ③ 한글·영문·숫자 허용 문자 검사 순으로 재정렬하여 BE와 동일한 우선순위 적용
+- 사용자 원본 입력을 유지하기 위한 `trim()` 미적용 방침은 기존대로 유지
 
-**수정된 파일**
-- `public/mypage.html`
-  - 각 정책 버튼(a 태그)에 이벤트 연동을 위한 고유 `id` 추가
-  - 검색창과 동일한 레이아웃 형태(`search-overlay` 클래스 활용)의 오버레이 마크업 3종 추가
-- `public/js/mypage.js`
-  - 각 버튼과 오버레이, 닫기 버튼 간의 `click` 이벤트 매핑 로직 추가
-
-### 3-2) 정책 오버레이 문구 1차 수정
-- 임시 텍스트로 비워두었던 정책(이용정책, 패널티 정책, 개인정보처리방침) 오버레이 내부에 실제 정책 내용 반영
-- 기본 템플릿의 `[서비스명]` 임시 문구를 실제 서비스명인 `익산 기프트`로 일괄 변경
-- 불필요한 제목 넘버링(1. 2. 3.)과 불필요한 조항(개인정보 보호책임자 등)을 삭제하여 문맥을 자연스럽게 다듬음
-
-**수정된 파일**
-- `public/mypage.html`: 정책 오버레이(`policy-terms-overlay`, `policy-penalty-overlay`, `policy-privacy-overlay`) 본문 텍스트 수정
-
-### 4. 참고 및 검토 사항
-- [x] 이용 정책 / 패널티 정책 / 개인정보처리방침 버튼 클릭 시 올바른 오버레이 창이 열리는지 확인
-- [x] 오버레이 내부 좌측 상단의 화살표 버튼을 누르면 창이 정상적으로 닫히는지 확인
-- [x] 각 정책 오버레이를 열었을 때 서비스명(익산 기프트)이 올바르게 표시되는지 확인
-- [x] 어색한 문맥이나 오타가 없는지 확인
-
-### 5. 배운 점
-- UI 뼈대(구조·이벤트)와 실제 콘텐츠(텍스트)는 단계를 나눠 진행하면, 콘텐츠가 확정되지 않은 상태에서도 기능 구현을 먼저 완료하고 이후 내용만 교체하는 방식으로 유연하게 작업할 수 있음
-- 템플릿 기반으로 문서를 작성할 때는 서비스명 등 플레이스홀더뿐 아니라, 서비스 특성과 맞지 않는 불필요한 조항까지 함께 점검해야 완성도 있는 결과물이 됨
+### 결과
+- `"a        "`와 같이 공백과 길이를 동시에 위반하는 입력 테스트 시, BE와 동일하게 길이 오류보다 형식 오류(공백 검사)가 우선 감지되어 일관된 에러 메시지 표출 확인
 
 ---
 
-## 8) 마이페이지(선물함) 구매 내역 카운트 백엔드 동적 연동
+## FE 코드베이스 구조 최적화 및 보안 결함 수정
 
-### 1. 작업 내용
-- 마이페이지(선물함) 내 하드코딩되어 있던 구매 내역 카운트를 백엔드 연동을 통해 동적으로 표시되도록 구현
-- 전체, 나에게 선물, 받은 선물, 사용 완료 카운트를 개별 식별 가능하도록 DOM 구조 정비
-- API 호출 방식을 개선하고, 실패 시 대비한 예외 처리 로직 추가
+### 결론
+프론트엔드 코드베이스 전반의 구조 최적화, 보안 결함(XSS, Open Redirect) 수정, 폼 UX 일관성 확보를 목적으로 순차적인 리팩토링을 진행함.
 
-### 2. 마주한 문제
-- 구매 내역 카운트(전체, 나에게 선물, 받은 선물, 사용 완료)가 실제 데이터가 아닌 하드코딩된 값으로 표시되고 있어 서버 데이터와 무관하게 항상 고정된 수치를 보여줌
-- 각 카운트를 개별적으로 갱신할 DOM 식별자가 없어 상태별 값을 동적으로 매핑하기 어려움
-- 기존 `/api/gifts?status=unused`처럼 상태별로 별도 호출할 경우 카운트 종류만큼 네트워크 요청이 늘어나는 비효율 발생
-- 네트워크 장애나 API 응답 실패 시 화면이 깨지거나 빈 텍스트로 노출될 위험 존재
+### 작업내용
+- 각 화면 스크립트에 산재된 검색 모달/네비게이션 이벤트 리스너를 `component.js`로 통합
+- `home.js`, `product.js`의 중복된 관심상품(북마크) 로컬스토리지 로직을 `component.js` 전역 유틸리티로 추출
+- `home.js`, `giftbox.js`, `mypage.js`의 `innerHTML` 기반 데이터 삽입을 `textContent`로 변경하여 XSS 취약점 제거
+- `product.js` 내 중복 선언된 `showErrorAndRedirect` 함수 제거
+- `product.js`의 `window.productPrice` 전역 변수를 `data-price` dataset 캐싱으로 변경
+- `login.js`의 `redirect` 쿼리 파라미터 검증 로직 추가로 Open Redirect 및 XSS 방어
+- `login.js`/`login.html`의 브라우저 기본 폼 검증 방식을 `signup.js`의 커스텀 유효성 검사 패턴으로 통합
 
-### 3. 상세 작업 및 문제 해결 과정
+### 마주한 문제와 해결 방향
+- 검색 오버레이 제어 및 하단 네비게이션 이벤트 리스너가 각 화면 스크립트에 개별 구현되어 중복 발생 → `component.js`에서 전역 위임(Delegation) 구조로 일괄 처리
+- 관심상품(찜) 로컬스토리지(`saved_products`) 제어 로직이 `home.js`와 `product.js`에 동일하게 중복 구현됨 → `component.js`의 `window.toggleSavedProduct`, `window.isProductSaved` 공통 유틸리티로 통합
+- 카드 UI 동적 생성 시 API 응답 데이터(상품명, 브랜드명 등)를 `innerHTML` 백틱 템플릿에 직접 삽입하여 XSS 취약점 존재 → `textContent` 등 DOM API를 사용해 안전하게 데이터 주입하도록 변경
+- `product.js` 상·하단에 `showErrorAndRedirect` 함수가 동일하게 2번 중복 선언되어 있음 → 잉여 선언 블록 삭제
+- 상품 가격을 `window.productPrice` 전역 변수에 할당하여 전역 스코프 오염 발생 → `.product-detail-card`의 `data-price` 속성에 캐싱하는 방식으로 상태 관리 흐름 변경
+- `login.js`에서 쿼리 파라미터 `redirect` 값을 필터링 없이 `location.href`에 직접 할당하여 오픈 리다이렉트 및 XSS 공격에 노출 → 상대 경로 검증 로직을 추가해 방어
+- `login.js`/`login.html`이 브라우저 기본 HTML5 폼 에러 표출 방식에 의존하여 `signup.js`와 다른 폼 UX를 제공 → `validateForm`, `showError` 기반 커스텀 유효성 검사 및 인라인 에러 UI로 통합
 
-### 3-1) DOM 요소 식별자 추가 (`mypage.html`)
-- 전체, 나에게 선물, 받은 선물, 사용 완료 카운트를 개별적으로 업데이트하기 위해 각각의 `<span class="history-count">`에 고유 ID 부여
+### 상세 작업 및 문제 해결
 
-### 3-2) 카운트 동적 갱신 및 API 호출 최적화 (`mypage.js`)
-- 기존의 `/api/gifts?status=unused` 단일 호출을 `/api/gifts` 전체 목록 호출로 변경하여, 한 번의 네트워크 요청으로 전체 데이터를 받아오도록 수정
-- 받아온 데이터를 `filter` 함수를 통해 상태별(나에게 선물 여부, 사용 완료 여부 등)로 분류한 후 각각의 DOM 요소에 개수 매핑
+**이벤트 리스너 통합**
+- 각 화면 스크립트에 산재되어 있던 검색 오버레이 및 하단 네비게이션 이벤트 리스너를 전면 삭제, `component.js`에서 전역 위임 구조로 통합
 
-### 3-3) 오류 예외 처리 추가
-- 네트워크 장애나 API 응답 실패 시 화면이 깨지거나 빈 텍스트로 보이지 않도록 `catch` 블록 내에서 모든 카운트를 `0`으로 표시하는 예외 처리 로직 추가
+**관심상품 로직 통합**
+- `home.js`, `product.js`의 로컬 스토리지 찜/해제 제어 로직을 `component.js`의 `window.toggleSavedProduct`, `window.isProductSaved`로 추출
 
-### 4. 참고 및 검토 사항
-- 구매 내역 카운트가 하드코딩 값이 아닌 실제 서버 데이터 기준으로 동적 표시됨
-- API 호출을 1회로 통합하여 네트워크 요청 최적화
-- API 실패 상황에서도 화면 깨짐 없이 안정적으로 동작
+**XSS 취약점 제거**
+- `home.js`, `giftbox.js`, `mypage.js`에서 카드 UI 생성 시 `innerHTML` 대신 `textContent` 등 DOM API를 사용해 API 응답 데이터를 안전하게 주입
 
-### 5. 배운 점
-- 여러 상태별 데이터가 필요한 경우, 상태마다 별도 API를 호출하기보다 전체 데이터를 한 번에 받아 클라이언트에서 분류하는 방식이 네트워크 효율 면에서 유리할 수 있음
-- 외부 API에 의존하는 화면 요소는 항상 실패 상황을 가정하고 기본값(fallback)을 정의해 두어야 사용자에게 깨진 화면을 노출하지 않을 수 있음
+**중복 함수 제거**
+- `product.js` 상·하단에 중복 선언되어 있던 `showErrorAndRedirect` 함수 블록 중 하나 삭제
 
----
+**전역 상태 오염 방지**
+- `window.productPrice` 글로벌 변수 할당 방식을 `.product-detail-card`의 `data-price` HTML 속성 캐싱 방식으로 변경
 
-## 9) 마이페이지 프로필 공유 URL 복사 및 토스트 알림 구현
+**Open Redirect 및 XSS 방어**
+- `login.js`의 `redirect` 쿼리 파라미터에 상대 경로 검증 로직을 추가하여 오픈 리다이렉트 및 XSS 공격 차단
 
-### 1. 작업 내용
-- 마이페이지 내 '프로필 공유' 버튼 클릭 시, 현재 접속 중인 페이지의 URL을 클립보드에 복사하는 기능 구현
-- 복사 완료 시 사용자에게 시각적 피드백을 주는 토스트 팝업(Toast Notification) 기능 추가
+**폼 유효성 검사 UX 통합**
+- `login.js`, `login.html`의 브라우저 기본 폼 에러 표출 방식을 제거
+- `signup.js`에 적용된 `validateForm`, `showError` 기반 커스텀 유효성 검사 및 인라인 에러 UI 방식으로 통합
 
-### 2. 마주한 문제
-- 클립보드 복사 API(`navigator.clipboard.writeText`)는 최신 브라우저·보안 환경(HTTPS)에서만 동작하여, HTTP 비보안 환경이나 구형 브라우저에서는 복사가 실패할 가능성 존재
-- 복사 성공 여부를 사용자가 알 수 있는 시각적 피드백이 없어, 버튼 클릭 후 실제로 복사됐는지 확인하기 어려움
-- 사용자가 토스트 팝업이 사라지기 전(2초 이내)에 공유 버튼을 연속 클릭할 경우, 기존 타이머와 새 타이머가 겹치면서 페이드아웃 애니메이션이 꼬이는 문제 발생 가능성 존재
-
-### 3. 상세 작업 및 문제 해결 과정
-
-### 3-1) 현재 URL 클립보드 복사 로직 구현 (`mypage.js`)
-- `window.location.href`를 활용하여 로컬/배포 환경에 상관없이 현재 활성화된 브라우저 주소를 동적으로 캡처하도록 구현
-- 최신 API인 `navigator.clipboard.writeText`를 우선적으로 사용
-- HTTP 비보안 환경이나 구형 브라우저를 대비해 `document.execCommand('copy')` Fallback 로직을 적용하여 호환성 극대화
-
-### 3-2) 토스트 팝업 알림 UI 및 애니메이션 처리 (`style.css`, `mypage.js`)
-- 복사 성공 시 화면 하단 최상단 레이어(`z-index: 9999`)에 어두운 반투명 배경의 "클립보드에 복사되었습니다!" 알림이 뜨도록 `.toast-notification` CSS 스타일 신규 작성
-- 팝업 노출 시 `setTimeout`을 통해 정확히 2초(2000ms) 뒤 페이드아웃 되도록 구현
-- 사용자가 2초 이내에 공유 버튼을 연속으로 클릭할 경우, 기존 타이머를 `clearTimeout`으로 초기화하고 CSS Reflow를 강제 발생시켜 팝업 애니메이션이 꼬이는 버그를 원천 차단
-
-### 4. 참고 및 검토 사항
-- 수정된 파일: `mypage.js`, `style.css`
-- 클립보드 복사 방식은 최신 API를 우선 시도하고 실패 시 Fallback으로 전환하는 이중 구조로 호환성 확보
-
-### 5. 배운 점
-- 클립보드 접근처럼 브라우저 환경(HTTPS 여부, 브라우저 버전)에 따라 지원 여부가 갈리는 기능은 최신 API 단일 사용이 아닌 Fallback 로직을 함께 준비해야 실제 서비스 환경에서 안정적으로 동작함
-- 반복 클릭 등 사용자의 예외적인 상호작용까지 고려하지 않으면, 정상 동작하던 애니메이션도 특정 시나리오에서 꼬일 수 있으므로 타이머 초기화 같은 방어 로직이 필요함
+### 결과
+- 전역 이벤트 위임 및 전역 유틸리티 통합으로 코드 중복 제거 및 유지보수성 향상
+- `innerHTML` 기반 XSS 취약점 및 오픈 리다이렉트 취약점 해소로 보안성 강화
+- 전역 변수(`window.productPrice`) 사용 제거로 전역 스코프 오염 방지
+- 로그인/회원가입 폼의 유효성 검사 및 에러 UX 일관성 확보
+- 후속 검토 필요: 각 스크립트 파일의 관심사 분리(화면별 렌더링 로직 vs `component.js`의 전역 UI 제어)가 명확한지 리뷰 요청
 
 ---
 
-## 10) 마이페이지 자바스크립트 안정성·보안·성능 최적화
+## PR 피드백 반영: 회귀 복구 및 보안 취약점 차단
 
-### 1. 작업 내용
-- 코드 리뷰를 통해 식별된 마이페이지 내부의 잠재적인 버그 요소 제거
-- 사용자 경험(UX) 극대화를 위한 자바스크립트 최적화 진행
-- DOM 셀렉터 안정화, 로그아웃 시 캐시 초기화, 유저 데이터 프리패치 3가지 개선 작업 수행
+### 결론
+리팩토링 과정에서 발생한 탭바 휠 스크롤 회귀, 오픈 리다이렉트 방어 우회 취약점, `decodeURIComponent` 예외 누수 3건을 모두 확인하여 수정 완료.
 
-### 2. 마주한 문제
-- 설정 버튼, 로그아웃 버튼 등을 `querySelector`로 HTML 속성(`aria-label` 등)이나 다중 클래스에 의존해 찾고 있어, 마크업이 조금만 바뀌어도 셀렉터가 깨질 수 있는 불안정한 구조였음
-- 캐싱 처리된 전역 변수 `cachedUserData`가 로그아웃 이후에도 메모리에 남아있을 수 있는 Edge Case가 존재해, 보안 관점에서 잠재적 위험 요소로 식별됨
-- 네트워크 환경이 느린 곳에서 사용자가 '프로필 관리'나 '로그인 정보' 버튼을 눌렀을 때, API 응답을 기다리는 동안 지연(Delay)이 발생해 오버레이 창이 바로 뜨지 않는 UX 문제 존재
+### 작업내용
+- `component.js`에 삭제되었던 `.nav-bar` 마우스 휠 가로 스크롤 로직 재추가
+- `login.js`의 오픈 리다이렉트 방어 로직을 `new URL()` 기반 origin 비교 방식으로 전환
+- `decodeURIComponent` 호출 위치를 내부 `try-catch` 블록으로 이동하여 예외 누수 방지
 
-### 3. 상세 작업 및 문제 해결 과정
+### 마주한 문제와 해결 방향
+- `complete.js`, `giftbox.js`, `giftuse.js`, `home.js`, `order.js`, `product.js`에서 공통 이벤트 모듈화 과정 중 `.nav-bar`의 마우스 휠 가로 스크롤(`wheel` 이벤트 → `scrollLeft` 변환) 로직이 전부 삭제되었으나 `component.js`에 재구현되지 않아, `.nav-bar`의 CSS가 `overflow-x: auto`만 가지고 있는 상태에서는 데스크톱 마우스 휠로 탭바를 넘길 수 없는 회귀 발생 → `component.js`의 초기화 블록에 동일 로직 재추가
+- `login.js`의 오픈 리다이렉트 방어 로직(`decodedUrl.startsWith('/') && !decodedUrl.startsWith('//')`)이 `/\evil.com`과 같은 값에서는 `startsWith('/')`는 true, `startsWith('//')`는 false로 검사를 통과하지만, 브라우저가 URL을 열 때 `\`를 `/`로 정규화하면서 실제로는 `//evil.com`, 즉 외부 도메인으로 리다이렉트되는 우회 가능 상태 확인(`new URL('/\\evil.com', 'https://example.com').href`가 `"https://evil.com/"`로 파싱됨을 직접 검증) → `new URL(decodedUrl, location.origin).origin === location.origin` 방식으로 실제 파싱된 origin을 비교하도록 변경
+- `decodeURIComponent(redirectTarget)`가 로그인 성공 분기 안 try 블록에 위치하여, `redirect` 값이 malformed(`%`만 있는 경우 등)일 때 로그인 자체는 성공했음에도 catch로 빠져 "일시적인 오류가 발생했습니다" 메시지가 잘못 표시되는 문제 확인 → `decodeURIComponent` 호출부를 URL 검증 로직이 포함된 내부 `try-catch` 블록 안으로 이동
 
-### 3-1) [안정성] 취약한 DOM 셀렉터 ID 기반으로 개선 (`mypage.html`, `mypage.js`)
-- 기존 `querySelector`로 HTML 속성(`aria-label` 등)이나 다중 클래스에 의존하여 요소를 찾던 불안정한 방식 개선
-- 설정 버튼과 로그아웃 버튼에 명시적인 ID(`btn-settings-open`, `btn-settings-logout`)를 부여하고 `getElementById`로 안전하게 바인딩하여 렌더링 성능과 유지보수성 향상
+### 상세 작업 및 문제 해결
 
-### 3-2) [보안] 로그아웃 시 캐시 메모리 초기화 (`mypage.js`)
-- 캐싱 처리된 전역 변수 `cachedUserData`가 로그아웃 이후에도 메모리에 잔존할 수 있는 Edge Case를 방지
-- 로그아웃 버튼 클릭 이벤트 발생 즉시 해당 변수를 `null`로 초기화하는 로직 추가
+**상단 탭바 휠 스크롤 회귀 복구**
+- `component.js`의 `DOMContentLoaded` 초기화 블록 내에 가로 스크롤 변환(`e.deltaY` → `scrollLeft`) 로직 재추가
+- `passive: false` 옵션으로 브라우저 기본 세로 스크롤을 `e.preventDefault()`로 정상 차단
+- `.nav-bar`가 존재하는 홈/스토어 등 모든 페이지에서 마우스 휠 가로 넘기기 정상 동작 확인
 
-### 3-3) [성능/UX] 유저 데이터 백그라운드 프리패치(Pre-fetch) 적용 (`mypage.js`)
-- 네트워크 환경이 느린 곳에서 사용자가 '프로필 관리'나 '로그인 정보' 버튼을 눌렀을 때 API 응답 대기 시간(Delay)이 발생하는 문제 해결
-- 페이지 렌더링 직후(가장 하단) 백그라운드에서 `ensureUserData()`를 선제적으로 한 번 호출하도록 구성
-- 사용자가 버튼을 클릭하는 순간 지연 시간(0.1초 미만) 없이 즉각적으로 오버레이 창이 뜨도록 UX 개선
+**오픈 리다이렉트 방어벽 우회 취약점 차단**
+- 기존 `startsWith` 및 정규식 기반 검사를 `new URL(url, location.origin)` 파서 기반 검사로 교체
+- 브라우저 엔진이 직접 파싱한 최종 `origin` 값이 `window.location.origin`과 완벽히 동일할 때만 이동을 허용하도록 수정
+- 정상 경로(`/`, `/product.html?id=1`)는 정상 리다이렉트, 우회 공격(`/\evil.com`, `\\evil.com`)과 XSS 스크립트(`javascript:alert(1)`)는 차단되어 `index.html`로 fallback됨을 테스트로 검증
 
-### 4. 참고 및 검토 사항
-- 수정된 파일: `mypage.html`, `mypage.js`
-- 세 가지 개선 사항은 각각 안정성, 보안, 성능/UX 관점에서 독립적으로 적용됨
+**decodeURIComponent 예외 누수 처리**
+- `decodeURIComponent` 호출부를 URL 검증 로직이 포함된 내부 `try-catch` 블록 안으로 이동
+- `?redirect=%` 등 malformed 데이터 주입 시 내부 catch 구문이 `URIError`를 조용히 흡수하고, 실제 로그인은 정상 처리되며 화면은 기본값 `index.html`로 이동함을 테스트로 검증
 
-### 5. 배운 점
-- HTML 속성이나 클래스명에 의존한 DOM 셀렉터는 마크업 변경에 취약하므로, 상호작용이 중요한 요소일수록 명시적인 ID 기반 셀렉터를 사용하는 것이 유지보수 측면에서 안전함
-- 로그아웃처럼 사용자 상태가 전환되는 시점에는 화면 갱신뿐 아니라 메모리에 남아있는 캐시 데이터까지 함께 정리해야 보안상 허점을 방지할 수 있음
-- 사용자가 실제로 필요로 하는 시점보다 앞서 데이터를 미리 가져오는 프리패치 전략은, 네트워크 지연이 체감되는 상황에서 UX를 크게 개선할 수 있는 효과적인 방법임
-
----
-
-## 작업하면서 알게된 점
-
-### 타이밍 경쟁(Race Condition)은 순서를 맞추는 게 아니라 신호로 없애야 한다
-- `component.js`의 동적 DOM 주입과 페이지 스크립트의 실행 순서가 보장되지 않아 이벤트 바인딩이 누락되는 문제가 반복적으로 발생
-- `DOMContentLoaded`처럼 "언제 실행될지"에 의존하는 방식은 비동기 주입 앞에서 취약함을 확인
-- `header:ready` 같은 커스텀 이벤트로 완료 신호를 명시적으로 전달하면, 타이밍을 맞추려 애쓰지 않고도 경쟁 자체를 제거할 수 있음
-
-### 상태별 데이터는 여러 번 나눠 호출하기보다 한 번에 받아 분류하는 편이 효율적이다
-- 상태마다 별도 API를 호출하면 카운트 종류만큼 네트워크 요청이 늘어나 비효율 발생
-- 전체 데이터를 한 번에 받아 클라이언트에서 `filter`로 분류하는 방식이 네트워크 측면에서 더 나음
-
-### 브라우저 환경에 따라 지원 여부가 갈리는 기능은 반드시 Fallback이 필요하다
-- `navigator.clipboard.writeText`는 HTTPS·최신 브라우저에서만 동작하므로, 비보안 환경이나 구형 브라우저에서는 실패 가능
-- 최신 API를 우선 시도하고 실패 시 대체 로직(`document.execCommand('copy')`)으로 전환하는 이중 구조가 실제 서비스 환경에서 안정적임
-
----
-
-## 작업 Tip
-
-### 동적 삽입 요소는 이벤트 위임(Event Delegation)으로 바인딩
-- 아직 생성되지 않은 요소는 직접 바인딩할 수 없으므로, `document` 레벨에서 버블링을 이용해 클릭을 감지
-```javascript
-document.addEventListener('click', (e) => {
-  const target = e.target.closest('#btn-search-open');
-  if (target) {
-    // 동적 삽입 요소에 대한 처리
-  }
-});
-```
-
-### 로그아웃 등 상태 전환 시점에는 캐시도 함께 초기화
-- 화면 갱신뿐 아니라 메모리에 남은 캐시 변수(`cachedUserData` 등)를 `null`로 초기화해야 보안 허점을 방지
-
-### 자주 쓰일 데이터는 필요 시점보다 미리 프리패치(Pre-fetch)
-- 페이지 렌더링 직후 백그라운드에서 데이터를 선제적으로 호출해두면, 실제 버튼 클릭 시 지연 없이 즉각적인 UX 제공
-
-### 반복 클릭 등 예외적 상호작용까지 고려해 타이머 초기화
-- 애니메이션이 진행 중일 때 같은 동작이 재실행되면 `clearTimeout`으로 기존 타이머를 초기화하고 Reflow를 강제 발생시켜 애니메이션 꼬임 방지
+### 결과
+- 데스크톱에서 마우스 휠을 통한 탭바 가로 스크롤 기능 정상 복구
+- 오픈 리다이렉트 방어 로직이 origin 비교 기반으로 강화되어 백슬래시 우회 공격 차단 확인
+- malformed `redirect` 파라미터 입력 시에도 로그인 자체는 정상 처리되고 사용자에게 잘못된 오류 메시지가 노출되지 않도록 개선
