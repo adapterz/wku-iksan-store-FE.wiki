@@ -23,52 +23,6 @@
 
 ---
 
-## 공통 UI 모듈화 및 버그 수정
-
-### 결론
-서브 페이지 헤더, 하단 네비게이션 바, 검색 오버레이를 `component.js` 기반 공통 모듈로 전환하고, '나에게 선물하기' 버튼 이동 오류를 수정함.
-
-### 작업내용
-- 서브 페이지 5종(giftbox, giftuse, complete, product, order) 상단 헤더를 `getSubHeaderHTML()`로 동적 렌더링
-- 주요 페이지(index, mypage, giftbox, giftuse) 하단 네비게이션 바를 `getBottomNavHTML()`로 동적 삽입, product.html은 예외 처리
-- 전체 페이지 검색 오버레이를 `getSearchOverlayHTML()`로 동적 삽입, 이벤트 위임 적용
-- product.html '나에게 선물하기' 버튼 클릭 시 주문 페이지 미이동 버그 수정
-
-### 마주한 문제와 해결 방향
-- 헤더/하단 네비게이션 동적 삽입 후 버튼(뒤로가기, 탭 클릭) 이벤트가 정상 동작하지 않음 → 바인딩 순서를 동적 삽입 이후로 조정
-- 동적 DOM 생성 시점 차이로 일부 페이지에서 검색 모달이 열리지 않음 → 전역 이벤트 위임 적용 및 `component.js`를 개별 스크립트보다 먼저 로드하도록 순서 정렬
-- `order.html`, `complete.html`에 필요한 스크립트 선언 누락 → 스크립트 선언 보완
-- product.html '나에게 선물하기' 버튼 클릭이 동작하지 않음 → 불필요한 바텀 시트 모달 및 드래그 이벤트 코드 제거 후 주문 페이지 직접 이동으로 수정
-
-### 상세 작업 및 문제 해결
-
-**서브 페이지 헤더 모듈화**
-- `component.js`에 `getSubHeaderHTML()` 추가, 서브 페이지 5종의 하드코딩된 헤더 HTML 제거
-- 누락된 스크립트 선언(`order.html`, `complete.html`) 보완
-- 헤더 동적 삽입 후 뒤로가기 버튼(btn-back) 이벤트가 정상 동작하도록 바인딩 순서 조정
-
-**하단 네비게이션 바 모듈화**
-- `component.js`에 `getBottomNavHTML()` 추가, 주요 페이지의 하드코딩된 HTML 구조 제거
-- 예외 페이지(product.html)는 `:not(.product-bottom-nav)` 선택자로 기존 UI 유지
-- 동적 렌더링 완료 후 탭 클릭 라우팅 및 Active 상태 표시 스크립트가 실행되도록 바인딩 순서 조정
-- 뷰마다 약 30줄씩 중복되던 코드를 단일 지점 관리 구조로 전환
-
-**검색 오버레이 모듈화**
-- `component.js`에 `getSearchOverlayHTML()` 추가, 하드코딩된 `#search-overlay` 영역을 제거하고 `<body>` 하단에 동적 삽입
-- 전역 이벤트 위임을 적용하여 동적 DOM 생성 시 발생하던 검색창 열기/닫기 오류 해결
-- `component.js`가 개별 스크립트보다 먼저 로드되도록 `<script>` 실행 순서 정렬
-
-**주문 이동 버그 수정**
-- `product.js` 내 불필요한 바텀 시트 모달 및 드래그 이벤트 코드 정리
-- `.btn-bottom-buy` 클릭 시 `order.html?productId={id}&type=self`로 바로 이동하도록 수정
-
-### 결과
-- 헤더, 하단 네비게이션, 검색 오버레이 3종 공통 UI의 단일 지점 관리 구조 확보로 재사용성 및 유지보수성 향상
-- 뒤로가기, 탭 클릭, 검색 모달 오픈/포커스, 예외 페이지 UI 유지 등 테스트 항목 전부 정상 동작 확인
-- '나에게 선물하기' 클릭 시 동작하지 않던 크리티컬 버그 수정으로 주문 퍼널 정상화
-
----
-
 ## 공통 컴포넌트 렌더링 타이밍 경쟁 이슈 해결
 
 ### 결론
@@ -94,32 +48,6 @@
 ### 결과
 - `complete.html`, `giftbox.html`에서 뒤로가기 및 검색 버튼 클릭 정상 동작 확인
 - 타이밍 경쟁 자체를 제거하는 방식을 적용하여 네트워크/로딩 지연 환경에서도 버튼 이벤트가 안전하게 바인딩됨을 확보
-
----
-
-## 중복 및 데드 코드(이벤트 리스너) 일괄 제거
-
-### 결론
-PR #3 리뷰에서 지적된 뒤로가기 버튼, 검색창, 하단 네비게이션 관련 중복/데드 코드를 전부 확인하여 삭제 완료.
-
-### 작업내용
-- `complete.js`, `giftbox.js`에 남아있던 `#btn-back` 중복 이벤트 리스너 제거
-- `complete.js`, `giftbox.js`의 검색 오버레이 열기/닫기 중복 로직 제거
-- `giftbox.js`의 하단 네비게이션(`.nav-item`) 데드 코드 제거
-
-### 마주한 문제와 해결 방향
-- `component.js`가 모든 서브페이지의 `#btn-back` 버튼 이벤트를 이미 처리하고 있음에도 `complete.js`/`giftbox.js`에서 동일 버튼에 별도 이벤트를 중복 바인딩하여, 조건 불일치로 `history.back()`이 중복 호출되거나 예측 불가능한 화면 전환이 발생할 수 있는 문제 확인 → 페이지별 스크립트의 중복 블록 삭제
-- `complete.js`/`giftbox.js`가 검색 오버레이에 `show` 클래스를 토글하나 실제 CSS에는 `open` 클래스만 정의되어 있어 해당 코드가 죽은 코드로 존재, 실제 동작은 `component.js`가 담당 → 혼란 방지를 위해 중복 코드 삭제
-- `giftbox.js`에 `header:ready` 시점에 `.nav-item` 클릭 이벤트를 등록하는 코드가 있으나, 하단 네비게이션은 `component.js`에서 헤더보다 나중에 렌더링되어 해당 시점엔 요소가 존재하지 않아 빈 목록을 대상으로 동작하는 데드 코드였음 → `component.js`의 `initNavGroup`이 이미 올바른 타이밍에 처리 중이므로 해당 코드 제거
-
-### 상세 작업 및 문제 해결
-- `complete.js`, `giftbox.js` 내 `#btn-back` 클릭 이벤트 리스너 할당 블록 삭제, `component.js`가 전역적으로 단일 담당하도록 정리
-- `complete.js`, `giftbox.js` 내 검색 오버레이 `show` 클래스 토글 로직 삭제, `component.js`의 `open` 클래스 토글 로직만 유지
-- `giftbox.js` 내 `header:ready` 콜백에서 `.nav-item`에 클릭 이벤트를 등록하던 코드 삭제
-
-### 결과
-- 세 가지 문제 모두 `component.js`로 관심사가 분리된 기능이 페이지별 스크립트에서 중복 처리되며 발생한 것으로 확인, 파편화된 잔여 코드 일괄 정리 완료
-- `complete.js`, `giftbox.js`에는 각 페이지 고유 로직(주문 데이터 조회, 선물함 목록 로딩 등)만 남도록 정리
 
 ---
 
@@ -181,34 +109,6 @@ PR #3 리뷰에서 지적된 뒤로가기 버튼, 검색창, 하단 네비게이
 - 새로고침 시 로그인 상태 깜빡임 현상 해소
 - 아이콘 체계가 FontAwesome으로 표준화되고 스타일 코드 중복 제거로 용량 최적화
 - 후속 작업: 주문내역(영수증) 페이지 연결 라우팅 필요
-
----
-
-## 로그아웃 캐시 삭제 누락 수정 및 죽은 CSS 정리
-
-### 결론
-로그아웃 시 `localStorage`의 `isLoggedIn` 캐시가 삭제되지 않던 버그를 수정하고, 더 이상 참조되지 않는 로그인 드롭다운 관련 CSS를 정리함.
-
-### 작업내용
-- `mypage.js` 로그아웃 핸들러에서 `localStorage`의 `isLoggedIn` 캐시 삭제 로직 추가
-- `style.css` 내 상단 헤더 로그인 드롭다운 관련 죽은 CSS 코드 삭제
-
-### 마주한 문제와 해결 방향
-- 로그아웃 시 `localStorage`의 `isLoggedIn` 캐시가 삭제되지 않는 문제 발견: 로그인 성공 시 저장된 `isLoggedIn` 값이 인증 체크 실패 시에만 지워지고, `mypage.js`의 로그아웃 핸들러는 `/api/auth/logout` 호출 후 `login.html`로 리다이렉트만 할 뿐 해당 캐시를 지우지 않아, 로그아웃 직후 다른 페이지 이동 시 `checkGlobalAuthStatus()` 응답 전까지 하단 MY 탭이 잠깐 로그인 상태(초록 아이콘, 점, mypage.html 링크)로 그려지는 깜빡임 재발 및 오탭 시 마이페이지로 잘못 이동하는 문제 확인 → `mypage.js` 로그아웃 핸들러에서 `/api/auth/logout` 성공 직후 `login.html` 이동 전에 `localStorage.removeItem('isLoggedIn')` 추가로 해결
-- 상단 헤더 로그인 드롭다운 HTML은 삭제되었으나 관련 CSS(`.login-status-dropdown`, `.login-status-nickname`, `.login-status-welcome`, `.login-status-divider`, `.login-status-logout`)가 `style.css`에 그대로 남아있는 죽은 코드 확인 → 더 이상 참조되지 않는 해당 CSS 코드 삭제
-
-### 상세 작업 및 문제 해결
-
-**로그아웃 캐시 삭제 누락 수정 (mypage.js)**
-- 로그아웃 핸들러에서 `/api/auth/logout` 호출 성공 후, `login.html` 리다이렉트 전에 `localStorage.removeItem('isLoggedIn')` 추가
-- 로그아웃 직후 하단 MY 탭이 일시적으로 로그인 상태로 표시되던 깜빡임 및 오탭 시 마이페이지 이동 문제 해결
-
-**죽은 CSS 코드 정리 (style.css)**
-- 더 이상 참조되지 않는 상단 헤더 로그인 드롭다운 관련 CSS(`.login-status-dropdown`, `.login-status-nickname`, `.login-status-welcome`, `.login-status-divider`, `.login-status-logout`) 전체 삭제
-
-### 결과
-- 로그아웃 후 하단 MY 탭 상태 표시 깜빡임 및 오탭으로 인한 잘못된 페이지 이동 문제 해소
-- 사용하지 않는 CSS 제거로 스타일시트 용량 최적화 및 유지보수성 향상
 
 ---
 
