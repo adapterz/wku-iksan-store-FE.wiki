@@ -12,7 +12,7 @@
 ## FE 직무 문서 (원본)
 - [FE](FE) — FE 직무 진행 내역(6/29~7/10)
 - [FE2](FE2) — FE 직무 진행 내역(7/20~)
-- [FE3](FE3) — Bio FE 직무 진행 내영
+- [FE3](FE3) — Bio FE 직무 진행 내역
 - [TROUBLESHOOTING](TROUBLESHOOTING) — TROUBLESHOOTING 기록
 
 ## 팀별 UI/UX 디자인 변경안 문서 (원본)
